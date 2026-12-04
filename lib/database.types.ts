@@ -2808,27 +2808,16 @@ export type Database = {
         }[]
       }
       submission_earned_before: { Args: { p_changes: Json }; Returns: boolean }
-      submit_auditions:
-        | {
-            Args: {
-              p_comment?: string
-              p_links: Json
-              p_note: string
-              p_production_id: string
-              p_sessions: Json
-            }
-            Returns: string
-          }
-        | {
-            Args: {
-              p_comment?: string
-              p_note: string
-              p_production_id: string
-              p_sessions: Json
-              p_url: string
-            }
-            Returns: string
-          }
+      submit_auditions: {
+        Args: {
+          p_comment?: string
+          p_links: Json
+          p_note: string
+          p_production_id: string
+          p_sessions: Json
+        }
+        Returns: string
+      }
       submit_award: {
         Args: { p_award: Json; p_note?: string }
         Returns: string

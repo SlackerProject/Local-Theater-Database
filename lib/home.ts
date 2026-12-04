@@ -95,35 +95,28 @@ export async function playingNow(): Promise<Tile[]> {
   return tiles;
 }
 
-// Upcoming runs (not yet closed) involving people or companies the member
-// follows, soonest first. Shows they've already seen (including a night
+// Upcoming runs (not yet closed) involving people the member follows (not
+// companies they follow), soonest first. Shows they've already seen (including a night
 // they were going to that has passed) are left out.
 export async function comingUpFromFollows(userId: string): Promise<Tile[]> {
   await connection();
   const supabase = await createClient();
   const today = localDate(currentTime());
-  const { data: follows } = await supabase.from("follows").select("person_id, organization_id").eq("user_id", userId);
+  const { data: follows } = await supabase.from("follows").select("person_id").eq("user_id", userId).not("person_id", "is", null);
   const personIds = (follows ?? []).flatMap((f) => (f.person_id ? [f.person_id] : []));
-  const orgIds = (follows ?? []).flatMap((f) => (f.organization_id ? [f.organization_id] : []));
-  if (!personIds.length && !orgIds.length) return [];
+  if (!personIds.length) return [];
 
-  const [{ data: byPeople }, { data: byOrgs }, { data: watched }] = await Promise.all([
-    personIds.length
-      ? supabase.from("credits").select(`production:productions!inner(${TILE_SELECT})`).in("person_id", personIds).gte("production.closing_date", today)
-      : Promise.resolve({ data: [] }),
-    orgIds.length
-      ? supabase.from("productions").select(TILE_SELECT).in("organization_id", orgIds).gte("closing_date", today)
-      : Promise.resolve({ data: [] }),
+  const [{ data: byPeople }, { data: watched }] = await Promise.all([
+    supabase.from("credits").select(`production:productions!inner(${TILE_SELECT})`).in("person_id", personIds).gte("production.closing_date", today),
     supabase.from("watch_list").select("production_id, status, performance:performances(starts_at)").eq("user_id", userId).in("status", ["going", "seen"]),
   ]);
   const now = currentTime().toISOString();
   const seen = new Set(
     (watched ?? []).filter((w) => w.status === "seen" || (w.performance && w.performance.starts_at < now)).map((w) => w.production_id),
   );
-  const rows = [
-    ...((byPeople ?? []) as unknown as { production: ProdRow & { is_hidden: boolean } }[]).map((c) => c.production),
-    ...((byOrgs ?? []) as unknown as (ProdRow & { is_hidden: boolean })[]),
-  ].filter((p) => p && !p.is_hidden && !seen.has(p.id));
+  const rows = ((byPeople ?? []) as unknown as { production: ProdRow & { is_hidden: boolean } }[])
+    .map((c) => c.production)
+    .filter((p) => p && !p.is_hidden && !seen.has(p.id));
   const unique = [...new Map(rows.map((p) => [p.id, p])).values()].sort((a, b) =>
     (a.opening_date ?? "9999").localeCompare(b.opening_date ?? "9999"),
   );

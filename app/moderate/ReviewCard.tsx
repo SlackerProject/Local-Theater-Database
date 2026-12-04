@@ -185,7 +185,10 @@ export function ReviewCard({
             opening_date: opening || null,
             closing_date: closing || null,
             display_title: title,
+            // Kept as sent (these used to be lost on approval)
+            ...(!isAddTo(submitted) && submitted.production.ticket_url && { ticket_url: submitted.production.ticket_url }),
           },
+          ...(!isAddTo(submitted) && submitted.auditions && { auditions: submitted.auditions }),
         };
     const leftOut: LeftOut = {
       poster: poster && !poster.include ? poster.value : null,
@@ -355,6 +358,37 @@ export function ReviewCard({
               <span className="flex h-12 items-center gap-2">{location.value.label} <Tag isNew={false} /></span>
             )}
           </div>
+        </section>
+      )}
+
+      {/* Tickets link and audition details, as sent */}
+      {editing && !isAddTo(submitted) && (submitted.production.ticket_url || submitted.auditions) && (
+        <section className="flex flex-col gap-1 text-[15px]">
+          <h3 className="subheading">Tickets and Auditions</h3>
+          {submitted.production.ticket_url && (
+            <span className="break-all">
+              <strong>Tickets:</strong>{" "}
+              <a href={submitted.production.ticket_url} target="_blank" rel="noopener noreferrer nofollow">
+                {submitted.production.ticket_url}
+              </a>
+            </span>
+          )}
+          {submitted.auditions?.sessions.map((a, i) => (
+            <span key={i}>
+              <strong>{a.label || "Auditions"}:</strong> {a.date}
+              {a.start && `, ${a.start}`}
+              {a.end && `–${a.end}`}
+            </span>
+          ))}
+          {submitted.auditions?.note && <span className="whitespace-pre-line text-muted">{submitted.auditions.note}</span>}
+          {submitted.auditions?.links.map((l, i) => (
+            <span key={i} className="break-all">
+              <strong>{l.label}:</strong>{" "}
+              <a href={l.url} target="_blank" rel="noopener noreferrer nofollow">
+                {l.url}
+              </a>
+            </span>
+          ))}
         </section>
       )}
 

@@ -3,6 +3,7 @@
 // draft" stores; buildBundle() turns it into the bundle that
 // approve_submission() reads (see migrations 0003 and 0004).
 
+import { cleanAuditionDetails, type AuditionDetails } from "@/lib/auditions";
 import { maTown } from "@/lib/ma-towns";
 import { SERVICE_AREA } from "@/lib/brand";
 import { readUnderstudy, splitRoles } from "@/lib/credits";
@@ -67,6 +68,8 @@ export type FormState = {
   // "Some performances are at a different venue" (touring shows)
   multiVenue?: boolean;
   credits: CreditRow[];
+  // Audition details for a new production (optional)
+  auditions?: AuditionDetails;
 };
 
 // defaultYear comes from the server per visit (reading the clock while
@@ -151,7 +154,11 @@ export type NewProductionBundle = BundleItems & {
   organization: Ref<NewOrganization>;
   // ticket_url: a link to buy tickets (optional; saved on approval)
   production: { year: number; opening_date: string | null; closing_date: string | null; display_title: string; ticket_url?: string };
+  // Audition details (optional; saved when the submission is approved)
+  auditions?: BundleAuditions;
 };
+
+export type BundleAuditions = ReturnType<typeof cleanAuditionDetails>["clean"];
 
 // More cast, crew, performances (or its location) for a live production
 export type AddToProductionBundle = BundleItems & {
@@ -393,6 +400,14 @@ export function buildBundle(s: FormState): { problems: string[]; bundle: Bundle 
     poster = { storage_key, thumb_key, width, height, bytes, palette };
   }
 
+  // Audition details (optional, new productions only)
+  let auditions: BundleAuditions | null = null;
+  if (!existing && s.auditions) {
+    const a = cleanAuditionDetails(s.auditions);
+    problems.push(...a.problems);
+    if (!a.empty) auditions = a.clean;
+  }
+
   if (existing && !poster && !location && !performances.length && !credits.length && !roles.length && !problems.length) {
     problems.push("Add at least one cast or crew member, performance, the location or a poster.");
   }
@@ -435,6 +450,7 @@ export function buildBundle(s: FormState): { problems: string[]; bundle: Bundle 
         display_title: displayTitle(s),
         ...(ticketUrl && { ticket_url: ticketUrl }),
       },
+      ...(auditions && { auditions }),
       performances,
       people,
       credits,

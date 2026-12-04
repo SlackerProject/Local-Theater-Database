@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cleanAuditionDetails, type AuditionDetails } from "@/lib/auditions";
 import { createClient } from "@/lib/supabase/server";
 
 // Following, Want to see / Going / Seen, and dismissing announcements.
@@ -107,27 +108,22 @@ export async function setAuditionFollow(productionId: string, follow: boolean, p
 // ---------------------------------------------------------------------
 // label: "Dance audition", "Callbacks" (blank reads as "Auditions");
 // locationId: one of the site's locations, or "" when not given
-export type AuditionSession = { date: string; start: string; end: string; label: string; locationId: string };
+export type { AuditionSession } from "@/lib/auditions";
 
 export async function submitAuditions(
   productionId: string,
-  sessions: AuditionSession[],
-  note: string,
-  url: string,
+  details: AuditionDetails,
   path: string,
 ): Promise<{ ok: true; published: boolean } | { ok: false; error: string }> {
   const { supabase, userId } = await signedIn();
   if (!userId) return { ok: false, error: "Sign in first." };
-  const cleaned = sessions.filter((s) => s.date || s.start || s.end || s.label.trim() || s.locationId);
-  if (cleaned.some((s) => !s.date)) return { ok: false, error: "Each audition session needs a date." };
-  if (cleaned.some((s) => s.label.trim().length > 60)) return { ok: false, error: "Keep each session label under 60 characters." };
-  const link = url.trim();
-  if (link && !/^https?:\/\/\S+\.\S+/i.test(link)) return { ok: false, error: "The sign-up link should start with https://" };
+  const { problems, clean } = cleanAuditionDetails(details);
+  if (problems.length) return { ok: false, error: problems[0] };
   const { data, error } = await supabase.rpc("submit_auditions", {
     p_production_id: productionId,
-    p_sessions: cleaned.map((s) => ({ date: s.date, start: s.start, end: s.end, label: s.label.trim(), location_id: s.locationId })),
-    p_note: note,
-    p_url: link,
+    p_sessions: clean.sessions,
+    p_note: clean.note,
+    p_links: clean.links,
   });
   if (error) return { ok: false, error: error.message };
   for (const p of [path, "/calendar", "/moderate"]) revalidatePath(p);

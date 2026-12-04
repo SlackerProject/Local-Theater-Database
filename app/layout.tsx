@@ -5,7 +5,8 @@ import "./globals.css";
 
 const schibstedGrotesk = Schibsted_Grotesk({
   variable: "--font-schibsted-grotesk",
-  weight: ["400", "500", "600", "700", "800"],
+  // One variable font covers every weight (Google now serves the same file
+  // for each weight, which listing them separately trips over)
   subsets: ["latin"],
 });
 

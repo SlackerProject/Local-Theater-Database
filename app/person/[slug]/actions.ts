@@ -57,7 +57,7 @@ export async function suggestCorrection(personId: string, slug: string, displayN
   const { error } = await supabase.from("edit_proposals").insert({
     entity_table: "people",
     entity_id: personId,
-    changes: (name ? { display_name: name } : {}) as Json,
+    changes: (name ? { display_name: name } : {}) as NonNullable<Json>,
     note: note.trim().slice(0, 1000) || null,
     proposed_by: userId,
   });

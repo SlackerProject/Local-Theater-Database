@@ -134,7 +134,7 @@ export async function importBulkProduction(
 
     const { data: prop, error: propError } = await supabase
       .from("edit_proposals")
-      .insert({ entity_table: "production_submission", changes: toSave as unknown as Json, proposed_by: user.id, note: note.slice(0, 2000) })
+      .insert({ entity_table: "production_submission", changes: toSave as unknown as NonNullable<Json>, proposed_by: user.id, note: note.slice(0, 2000) })
       .select("id")
       .single();
     if (propError || !prop) return { ok: false, error: propError?.message ?? "Couldn’t save it." };

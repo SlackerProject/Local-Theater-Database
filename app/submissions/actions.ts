@@ -51,6 +51,6 @@ export async function reopenSubmission(formData: FormData) {
   if (!form) redirect("/submissions");
 
   form.resubmissionOf = p.id;
-  await supabase.from("submission_drafts").upsert({ user_id: auth.user.id, data: form as unknown as Json });
+  await supabase.from("submission_drafts").upsert({ user_id: auth.user.id, data: form as unknown as NonNullable<Json> });
   redirect("/add");
 }

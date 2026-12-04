@@ -1,3 +1,4 @@
+import type { AuditionLink } from "@/lib/auditions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SITE_NAME } from "@/lib/brand";
@@ -137,7 +138,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
   const { data: p } = await supabase
     .from("productions")
     .select(
-      `id, slug, year, title_override, opening_date, closing_date, description, audition_note, audition_url, ticket_url,
+      `id, slug, year, title_override, opening_date, closing_date, description, audition_note, audition_links, ticket_url,
        auditions(id, starts_at, ends_at, label, place, location_id, venue:locations(slug, name)),
        color_ground, color_ground_2, color_ink, color_soft, color_accent,
        poster:media!productions_poster_fk(thumb_key, storage_key, width, height),
@@ -435,7 +436,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
               locations={auditionLocations}
               defaultLocationId={p.location?.id ?? ""}
               note={p.audition_note}
-              url={p.audition_url}
+              links={(p.audition_links as AuditionLink[] | null) ?? []}
               following={!!auditionFollow}
               pendingMine={!!myAuditionProposal}
               canPublish={hasRole(user, "trusted")}

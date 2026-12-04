@@ -157,7 +157,8 @@ export async function DisputesSection() {
 type AuditionChanges = {
   sessions?: { date: string; start: string; end: string; label?: string; location_id?: string; place?: string }[];
   note?: string;
-  url?: string;
+  url?: string; // older proposals: one sign-up link
+  links?: { label: string; url: string }[];
 };
 
 const sessionText = (s: { date: string; start: string; end: string }) => {
@@ -192,7 +193,7 @@ export async function AuditionsSection() {
   if (!proposals?.length) return null;
   return (
     <section className="flex flex-col">
-      <QueueHeading id="auditions" title="Audition Dates" count={proposals.length} />
+      <QueueHeading id="auditions" title="Audition Details" count={proposals.length} />
       {proposals.map((p) => {
         const prod = p.entity_id ? prodFor.get(p.entity_id) : undefined;
         const c = (p.changes ?? {}) as AuditionChanges;
@@ -227,11 +228,14 @@ export async function AuditionsSection() {
               <p className="m-0">No dates (the page will say “Audition dates: TBD”).</p>
             )}
             {c.note && <p className={quote}>{c.note}</p>}
-            {c.url && (
-              <a href={c.url} target="_blank" rel="noopener noreferrer nofollow" className="break-all font-semibold">
-                {c.url}
-              </a>
-            )}
+            {(c.links ?? (c.url ? [{ label: "Sign-up", url: c.url }] : [])).map((l, i) => (
+              <span key={i} className="break-all">
+                <strong>{l.label}:</strong>{" "}
+                <a href={l.url} target="_blank" rel="noopener noreferrer nofollow">
+                  {l.url}
+                </a>
+              </span>
+            ))}
             </div>
             <AuditionButtons id={p.id} />
           </article>

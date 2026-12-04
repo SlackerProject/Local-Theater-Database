@@ -29,6 +29,8 @@ import { readUnderstudy, splitRoles } from "@/lib/credits";
 import type { CreditAdd } from "@/lib/corrections";
 import { CastEditor, CrewEditor, type CreditEdits, type CreditOps } from "@/app/edit/[kind]/[slug]/CreditsEditor";
 import { createClient } from "@/lib/supabase/client";
+import { AuditionFields } from "@/components/AuditionFields";
+import { emptyAuditionDetails } from "@/lib/auditions";
 
 // ---------------------------------------------------------------------
 // Small presentational pieces shared by the sections
@@ -794,6 +796,21 @@ export function AddProductionForm({
             </div>
           </div>
         </section>
+
+        {/* Auditions (optional, new productions only): dates, details and links */}
+        {!live && (
+          <section className={card} aria-labelledby="s-auditions">
+            <h2 id="s-auditions" className="heading">
+              Auditions <span className="text-[17px] font-normal text-muted">(optional)</span>
+            </h2>
+            <AuditionFields
+              value={state.auditions ?? emptyAuditionDetails()}
+              onChange={(auditions) => update((s) => ({ ...s, auditions }))}
+              locations={venues}
+              defaultLocationId={state.location.choice.kind === "existing" ? state.location.choice.match.id : ""}
+            />
+          </section>
+        )}
 
         {/* 4 · Cast and crew: the same lists as a production's edit page */}
         <section className={card} aria-labelledby="s-credits">

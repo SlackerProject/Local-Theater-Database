@@ -29,7 +29,7 @@ export async function submitProduction(state: FormState): Promise<ActionResult> 
     .from("edit_proposals")
     .insert({
       entity_table: "production_submission",
-      changes: bundle as unknown as Json,
+      changes: bundle as unknown as NonNullable<Json>,
       proposed_by: userId,
     })
     .select("id")
@@ -49,7 +49,7 @@ export async function saveDraft(state: FormState): Promise<ActionResult> {
 
   const { data, error } = await supabase
     .from("submission_drafts")
-    .upsert({ user_id: userId, data: state as unknown as Json })
+    .upsert({ user_id: userId, data: state as unknown as NonNullable<Json> })
     .select("updated_at")
     .single();
   if (error) return { ok: false, problems: [`We couldn’t save your draft: ${error.message}`] };

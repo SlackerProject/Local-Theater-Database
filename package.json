@@ -12,14 +12,14 @@
     "db:types": "supabase gen types --lang typescript --linked > lib/database.types.ts"
   },
   "dependencies": {
-    "@opennextjs/cloudflare": "^1.20.11",
+    "@opennextjs/cloudflare": "^1.20.20",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.3",
-    "maplibre-gl": "^5.24.0",
-    "next": "16.4.0",
+    "maplibre-gl": "^5.24.1",
+    "next": "16.4.6",
     "papaparse": "5.7.0",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "read-excel-file": "9.3.14",
     "server-only": "^0.0.1",
     "write-excel-file": "4.1.1"
@@ -31,16 +31,16 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.4.0",
+    "eslint-config-next": "16.4.6",
     "supabase": "^2.120.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vercel": "^63.1.2",
-    "wrangler": "^4.150.0"
+    "wrangler": "^4.172.1"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
     "esbuild@0.27.0": true,
-    "workerd@1.20261006.1": true
+    "workerd@1.20261207.1": true
   }
 }

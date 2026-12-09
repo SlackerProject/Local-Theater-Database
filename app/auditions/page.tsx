@@ -15,12 +15,14 @@ export const metadata: Metadata = { title: "Auditions" };
 const VIEWS = [
   { value: "for-you", label: "For You" },
   { value: "following", label: "Following" },
+  { value: "mine", label: "My Auditions" },
   { value: "all", label: "All" },
 ] as const;
 type View = (typeof VIEWS)[number]["value"];
 
 // Audition finder: For You (roles that fit the member's audition profile,
-// within their distance), Following (companies they follow) and All
+// within their distance), Following (companies they follow), My Auditions
+// (the ones they said they're auditioning for, with their roles) and All
 export default function AuditionsPage({ searchParams }: PageProps<"/auditions">) {
   return (
     <>
@@ -36,6 +38,15 @@ export default function AuditionsPage({ searchParams }: PageProps<"/auditions">)
   );
 }
 
+const AUDITION_SELECT = `id, starts_at, ends_at, label, place, venue:locations(name, town, latitude, longitude),
+         production:productions!inner(id, slug, year, title_override, is_hidden, audition_all_genders,
+           color_ground, color_ground_2, color_ink, color_soft, color_accent, color_edge,
+           location:locations(latitude, longitude),
+           audition_roles(name, young, age_min, age_max, gender, voice_types, range_low, range_high, about, sort_order),
+           show:shows(title, type),
+           organization:organizations(id, name, town, home:locations!organizations_home_location_id_fkey(latitude, longitude)),
+           poster:media!productions_poster_fk(thumb_key))`;
+
 type Coords = { latitude: number | null; longitude: number | null } | null | undefined;
 const point = (...places: Coords[]) => {
   const c = places.find((x) => x?.latitude != null && x?.longitude != null);
@@ -49,19 +60,10 @@ async function Finder({ searchParams }: Pick<PageProps<"/auditions">, "searchPar
   const supabase = await createClient();
   const now = currentTime().toISOString();
 
-  const [{ data }, { data: profile }, { data: follows }] = await Promise.all([
+  const [{ data }, { data: profile }, { data: follows }, { data: auditioning }] = await Promise.all([
     supabase
       .from("auditions")
-      .select(
-        `id, starts_at, ends_at, label, place, venue:locations(name, town, latitude, longitude),
-         production:productions!inner(id, slug, year, title_override, is_hidden, audition_all_genders,
-           color_ground, color_ground_2, color_ink, color_soft, color_accent, color_edge,
-           location:locations(latitude, longitude),
-           audition_roles(name, young, age_min, age_max, gender, voice_types, range_low, range_high, about, sort_order),
-           show:shows(title, type),
-           organization:organizations(id, name, town, home:locations!organizations_home_location_id_fkey(latitude, longitude)),
-           poster:media!productions_poster_fk(thumb_key))`,
-      )
+      .select(AUDITION_SELECT)
       .gte("starts_at", now)
       .eq("production.is_hidden", false)
       .order("starts_at")
@@ -76,7 +78,22 @@ async function Finder({ searchParams }: Pick<PageProps<"/auditions">, "searchPar
     user
       ? supabase.from("follows").select("organization_id").eq("user_id", user.id).not("organization_id", "is", null)
       : Promise.resolve({ data: [] as { organization_id: string | null }[] }),
+    user
+      ? supabase.from("audition_follows").select("production_id, roles").eq("user_id", user.id)
+      : Promise.resolve({ data: [] as { production_id: string; roles: string[] }[] }),
   ]);
+  const mineRoles = new Map((auditioning ?? []).map((f) => [f.production_id, f.roles]));
+  // Ones they're auditioning for whose dates have passed (the last 60 days)
+  const pastIds = [...mineRoles.keys()].filter((id) => !(data ?? []).some((a) => a.production?.id === id));
+  const { data: pastData } = pastIds.length
+    ? await supabase
+        .from("auditions")
+        .select(AUDITION_SELECT)
+        .in("production_id", pastIds)
+        .lt("starts_at", now)
+        .gte("starts_at", new Date(Date.parse(now) - 60 * 86400000).toISOString())
+        .order("starts_at", { ascending: false })
+    : { data: [] };
   const me = profile as MatchProfile | null;
   const followed = new Set((follows ?? []).map((f) => f.organization_id));
   const home = me?.latitude != null && me.longitude != null ? { lat: me.latitude, lng: me.longitude } : null;
@@ -90,9 +107,11 @@ async function Finder({ searchParams }: Pick<PageProps<"/auditions">, "searchPar
     miles: number | null;
     following: boolean;
     full: boolean;
+    mine: string[] | null;
+    past: boolean;
   };
   const byProduction = new Map<string, Entry>();
-  for (const a of data ?? []) {
+  for (const a of [...(data ?? []), ...(pastData ?? [])]) {
     const p = a.production;
     if (!p?.show) continue;
     const entry = byProduction.get(p.id);
@@ -110,10 +129,15 @@ async function Finder({ searchParams }: Pick<PageProps<"/auditions">, "searchPar
       miles: home && where ? milesBetween(home, where) : null,
       following: !!p.organization && followed.has(p.organization.id),
       full: isFullBreakdown(roles, showSings(p.show.type)),
+      mine: mineRoles.get(p.id) ?? null,
+      past: a.starts_at < now,
     });
   }
   // Full Breakdowns first, then soonest first (the order they arrived in)
-  const rows = [...byProduction.values()].sort((a, b) => Number(b.full) - Number(a.full));
+  const all = [...byProduction.values()];
+  const rows = all.filter((r) => !r.past).sort((a, b) => Number(b.full) - Number(a.full));
+  // Theirs: soonest first, then the ones already past (most recent first)
+  const mine = [...rows.filter((r) => r.mine).sort((a, b) => a.next.starts_at.localeCompare(b.next.starts_at)), ...all.filter((r) => r.past)];
   const near = (r: Entry) => !home || (r.miles !== null && r.miles <= (me?.radius_miles ?? 25));
   const hasBreakdown = (r: Entry) => r.roles.some((x) => x.age_min != null || x.age_max != null || x.gender || x.voice_types.length);
 
@@ -130,7 +154,8 @@ async function Finder({ searchParams }: Pick<PageProps<"/auditions">, "searchPar
       {user && (
         <nav aria-label="Audition views" className="-mt-2 flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-rule">
           {VIEWS.map((v) => {
-            const n = v.value === "for-you" ? (me ? forYou.length : null) : v.value === "following" ? following.length : rows.length;
+            const n =
+              v.value === "for-you" ? (me ? forYou.length : null) : v.value === "following" ? following.length : v.value === "mine" ? mine.filter((r) => !r.past).length : rows.length;
             const active = v.value === view;
             return (
               <Link
@@ -180,6 +205,13 @@ async function Finder({ searchParams }: Pick<PageProps<"/auditions">, "searchPar
           <AuditionList rows={following} {...listProps} />
         ) : (
           <p className="m-0 text-muted">No auditions from companies you follow right now.</p>
+        ))}
+
+      {view === "mine" &&
+        (mine.length ? (
+          <AuditionList rows={mine} {...listProps} />
+        ) : (
+          <p className="m-0 text-muted">When you press “I’m Auditioning” on a production, it will appear here with the roles you pick.</p>
         ))}
 
       {view === "all" &&

@@ -97,17 +97,20 @@ export type Database = {
         Row: {
           created_at: string
           production_id: string
+          roles: string[]
           user_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           production_id: string
+          roles?: string[]
           user_id: string
         }
         Update: {
           created_at?: string
           production_id?: string
+          roles?: string[]
           user_id?: string
         }
         Relationships: [
@@ -143,8 +146,9 @@ export type Database = {
           sort_order: number
           voice_types: string[]
           young: boolean
+          role_shape: Json | null
         }
-        ComputedFields: never
+        ComputedFields: "role_shape"
         Insert: {
           about?: string | null
           age_max?: number | null
@@ -2910,6 +2914,15 @@ export type Database = {
           >
         }
         Returns: boolean
+      }
+      role_shape: {
+        Args: {
+          r: Omit<
+            Database["public"]["Tables"]["audition_roles"]["Row"],
+            Database["public"]["Tables"]["audition_roles"]["ComputedFields"]
+          >
+        }
+        Returns: Json
       }
       save_post: {
         Args: {

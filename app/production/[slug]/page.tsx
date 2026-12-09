@@ -180,7 +180,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
   const [{ data: watch }, { data: auditionFollow }, { data: myAuditionProposal }, { data: actingProfile }] = user
     ? await Promise.all([
         supabase.from("watch_list").select("status, performance_id").eq("user_id", user.id).eq("production_id", p.id).maybeSingle(),
-        supabase.from("audition_follows").select("production_id").eq("user_id", user.id).eq("production_id", p.id).maybeSingle(),
+        supabase.from("audition_follows").select("production_id, roles").eq("user_id", user.id).eq("production_id", p.id).maybeSingle(),
         supabase
           .from("edit_proposals")
           .select("id")
@@ -449,6 +449,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
               note={p.audition_note}
               links={(p.audition_links as AuditionLink[] | null) ?? []}
               following={!!auditionFollow}
+              myRoles={auditionFollow?.roles ?? []}
               pendingMine={!!myAuditionProposal}
               canPublish={hasRole(user, "trusted")}
               roles={auditionRoles}

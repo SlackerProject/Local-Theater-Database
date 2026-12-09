@@ -104,7 +104,7 @@ async function Notifications() {
         <span aria-hidden="true" className={`mt-2 h-2.5 w-2.5 flex-none rounded-full ${unread ? "bg-ink" : "bg-transparent"}`} />
         <div className={`flex min-w-0 flex-1 flex-col gap-2 ${unread ? "" : "text-muted"}`}>
           <span>
-            <AnnouncementText a={a} />
+            <AnnouncementText a={a} myRoles={ctx.roles.get(a.productionId)} />
             {unread && <span className="sr-only"> (new)</span>}
           </span>
           <span className="text-sm text-muted">{formatWhen(n.created_at)}</span>

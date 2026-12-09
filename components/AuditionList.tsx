@@ -28,19 +28,22 @@ export type AuditionRow = {
   miles: number | null;
   following: boolean;
   full: boolean;
+  // The roles they said they're auditioning for (null: not auditioning)
+  mine?: string[] | null;
+  past?: boolean;
 };
 
 export function AuditionList({ rows, signedIn, path, showMiles }: { rows: AuditionRow[]; signedIn: boolean; path: string; showMiles: boolean }) {
   return (
     <ol className="m-0 list-none border-t border-rule p-0">
-      {rows.map(({ next: a, count, fits, miles, following, full }) => {
+      {rows.map(({ next: a, count, fits, miles, following, full, mine, past }) => {
         const p = a.production;
         const title = p.title_override ?? p.show!.title;
         const sw = posterFrame(showColors(p));
         const poster = mediaUrl(p.poster?.thumb_key);
         const where = a.venue ? [a.venue.name, a.venue.town].filter(Boolean).join(", ") : a.place;
         return (
-          <li key={p.id} className="relative flex items-center gap-4 border-b border-rule py-3.5">
+          <li key={p.id} className={`relative flex items-center gap-4 border-b border-rule py-3.5 ${past ? "opacity-60" : ""}`}>
             <span aria-hidden="true" className="flex h-[72px] w-[58px] flex-none items-center overflow-hidden rounded-[4px] border" style={{ background: sw.background, borderColor: sw.borderColor }}>
               {poster ? <img src={poster} alt="" className="block h-full w-full object-contain" /> : <SimplePoster title={title} />}
             </span>
@@ -64,7 +67,13 @@ export function AuditionList({ rows, signedIn, path, showMiles }: { rows: Auditi
                 {where && <span className="text-muted"> · {where}</span>}
               </span>
               {count > 1 && <span className="text-sm text-muted">+ {count - 1} more {count === 2 ? "session" : "sessions"}</span>}
-              {fits.length > 0 && (
+              {mine && (
+                <span className="text-[15px] font-semibold">
+                  <span className="tag mr-1.5">{past ? "Auditioned" : "Auditioning"}</span>
+                  {mine.join(", ")}
+                </span>
+              )}
+              {!mine && fits.length > 0 && (
                 <span className="text-[15px] font-semibold">
                   <span className="tag mr-1.5">Fits you</span>
                   {fits.length > 4 ? `${fits.slice(0, 4).join(", ")} + ${fits.length - 4} more` : fits.join(", ")}

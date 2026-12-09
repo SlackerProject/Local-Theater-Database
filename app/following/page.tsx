@@ -137,7 +137,7 @@ async function Following() {
       <section className="flex flex-col gap-1">
         <h2 className="heading mb-2">Auditions You’re Watching</h2>
         {!auditions?.length ? (
-          <Empty>On a production that’s still casting, press “Remind me about auditions” and it will appear here.</Empty>
+          <Empty>On a production that’s still casting, press “I’m Auditioning” and it will appear here.</Empty>
         ) : (
           <ul className="m-0 list-none border-t border-rule p-0">
             {auditions.map((a) => {

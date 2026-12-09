@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { setAuditionFollow, submitAuditions } from "@/app/follow-actions";
+import { setAuditionFollow, setAuditionRoles, submitAuditions } from "@/app/follow-actions";
+import { Chip } from "@/components/Chip";
 import { AuditionFields, type LocationOption } from "@/components/AuditionFields";
 import { emptySession, type AuditionDetails, type AuditionLink, type AuditionSession } from "@/lib/auditions";
 import { fromStored, isComplete, isFullBreakdown, roleSummary, showSings, type StoredRole } from "@/lib/auditionRoles";
@@ -18,8 +19,8 @@ export type AuditionRow = {
 export type { LocationOption };
 
 // A production before its cast is announced: audition dates (or "TBD"),
-// its links (Sides, Sign-up…), "Remind me about auditions", and a form
-// anyone can use to add the details.
+// its links (Sides, Sign-up…), "I'm Auditioning" (with the roles the member
+// is going for), and a form anyone can use to add the details.
 export function Auditions({
   productionId,
   path,
@@ -40,6 +41,7 @@ export function Auditions({
   showType,
   fits = [],
   stats,
+  myRoles = [],
 }: {
   productionId: string;
   path: string;
@@ -61,8 +63,13 @@ export function Auditions({
   // Indexes of the roles that fit the member's audition profile
   fits?: number[];
   stats?: { views: number | null; saves: number | null; fits: number | null } | null;
+  // The roles the member said they're auditioning for
+  myRoles?: string[];
 }) {
   const [following, setFollowing] = useState(initiallyFollowing);
+  const [picked, setPicked] = useState(myRoles);
+  // Showing the role choices (after "I'm Auditioning", or "Change")
+  const [choosing, setChoosing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState(pendingMine ? "Your audition details are waiting for a moderator." : "");
   const [error, setError] = useState("");
@@ -81,13 +88,34 @@ export function Auditions({
   ].filter((x): x is string => !!x);
   const numbers = [
     stats?.views && `${stats.views.toLocaleString()} views in the last 30 days`,
-    stats?.saves && `${stats.saves} saved`,
+    stats?.saves && `${stats.saves} auditioning`,
     stats?.fits && `${stats.fits} nearby actors fit these roles`,
   ].filter(Boolean);
+
+  // Pick or drop a role: saves the audition too
+  function pickRole(name: string, on: boolean) {
+    const before = { picked, following };
+    const next = on ? [...picked.filter((x) => x !== name), name] : picked.filter((x) => x !== name);
+    setPicked(next);
+    setFollowing(true);
+    setError("");
+    start(async () => {
+      const r = await setAuditionRoles(productionId, next, path);
+      if (!r.ok) {
+        setPicked(before.picked);
+        setFollowing(before.following);
+        setError(r.error);
+      }
+    });
+  }
+  // Roles that fit the member first, then the rest in order
+  const pickOrder = [...fits, ...roles.map((_, i) => i).filter((i) => !fits.includes(i))];
 
   function toggleFollow() {
     const next = !following;
     setFollowing(next);
+    if (!next) setPicked([]);
+    setChoosing(next);
     setError("");
     start(async () => {
       const r = await setAuditionFollow(productionId, next, path);
@@ -143,14 +171,16 @@ export function Auditions({
         </div>
       )}
 
-      {(roles.length > 0 || allGenders) && !editing && <RolesList roles={roles} allGenders={allGenders} fits={fits} />}
+      {(roles.length > 0 || allGenders) && !editing && (
+        <RolesList roles={roles} allGenders={allGenders} fits={fits} picked={picked} onPick={signedIn && (precast || upcoming.length > 0) ? pickRole : undefined} />
+      )}
 
       {!editing && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {(precast || upcoming.length > 0) &&
             (!signedIn ? (
               <Link href={signInHref} className="btn-primary">
-                Remind me about auditions
+                I’m Auditioning
               </Link>
             ) : (
               <button
@@ -165,7 +195,7 @@ export function Auditions({
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
                   </svg>
                 )}
-                {following ? "You’ll be reminded" : "Remind me about auditions"}
+                I’m Auditioning
               </button>
             ))}
           {signedIn ? (
@@ -179,6 +209,36 @@ export function Auditions({
           )}
         </div>
       )}
+      {following && !editing && roles.length > 0 &&
+        (picked.length > 0 && !choosing ? (
+          <p className="m-0 text-[15px]">
+            You’re auditioning for <strong>{picked.join(", ")}</strong> ·{" "}
+            <button type="button" onClick={() => setChoosing(true)} className="btn-text text-[15px]">
+              Change
+            </button>
+          </p>
+        ) : (
+          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+            <legend className="mb-1.5 p-0 text-[15px] font-bold">Which roles?</legend>
+            <div className="flex flex-wrap items-center gap-2">
+              {pickOrder.map((i) => (
+                <Chip key={i} small checked={picked.includes(roles[i].name)} onChange={(on) => pickRole(roles[i].name, on)}>
+                  {roles[i].name}
+                </Chip>
+              ))}
+              {picked.length > 0 && (
+                <button type="button" onClick={() => setChoosing(false)} className="btn-text ml-2 text-[15px]">
+                  Done
+                </button>
+              )}
+            </div>
+          </fieldset>
+        ))}
+      {following && !editing && (
+        <p className="m-0 text-sm text-muted">
+          Audition dates go on <Link href="/calendar">your calendar</Link>, and you’ll get a notification when they’re posted.
+        </p>
+      )}
       {signedIn && !editing && missing.length > 0 && (precast || upcoming.length > 0) && (
         <div className="callout flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <span className="flex flex-col gap-0.5">
@@ -189,11 +249,6 @@ export function Auditions({
             Add Details
           </button>
         </div>
-      )}
-      {following && !editing && (
-        <p className="m-0 text-sm text-muted">
-          Audition dates go on <Link href="/calendar">your calendar</Link>, and you’ll get a notification when they’re posted.
-        </p>
       )}
 
       {editing && (
@@ -341,7 +396,19 @@ function AuditionForm({
 }
 
 // The roles being cast, as visitors see them
-function RolesList({ roles, allGenders, fits }: { roles: StoredRole[]; allGenders: boolean; fits: number[] }) {
+function RolesList({
+  roles,
+  allGenders,
+  fits,
+  picked,
+  onPick,
+}: {
+  roles: StoredRole[];
+  allGenders: boolean;
+  fits: number[];
+  picked: string[];
+  onPick?: (name: string, on: boolean) => void;
+}) {
   return (
     <div className="flex flex-col gap-2 pt-1">
       {roles.length > 0 && (
@@ -369,7 +436,8 @@ function RolesList({ roles, allGenders, fits }: { roles: StoredRole[]; allGender
             {roles.map((r, i) => {
               const summary = roleSummary(r);
               return (
-                <li key={i} className="flex flex-col gap-0.5 border-b border-rule py-2.5">
+                <li key={i} className="flex items-center gap-3 border-b border-rule py-2.5">
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-x-2 font-bold">
                     {r.name}
                     {r.young && <span className="tag">Young performer</span>}
@@ -377,6 +445,18 @@ function RolesList({ roles, allGenders, fits }: { roles: StoredRole[]; allGender
                   </span>
                   {summary && <span className="text-[15px]">{summary}</span>}
                   {r.about && <span className="text-[15px] text-muted">{r.about}</span>}
+                  </span>
+                  {onPick && (
+                    <button
+                      type="button"
+                      aria-pressed={picked.includes(r.name)}
+                      aria-label={`I’m auditioning for ${r.name}`}
+                      onClick={() => onPick(r.name, !picked.includes(r.name))}
+                      className={`inline-flex min-h-9 flex-none cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] px-3 text-sm font-semibold ${picked.includes(r.name) ? "border-ink bg-ink text-white" : "border-field bg-transparent text-ink hover:border-ink"}`}
+                    >
+                      {picked.includes(r.name) ? "✓ Auditioning" : "Audition"}
+                    </button>
+                  )}
                 </li>
               );
             })}

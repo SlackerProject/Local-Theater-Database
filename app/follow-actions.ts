@@ -99,7 +99,20 @@ export async function setAuditionFollow(productionId: string, follow: boolean, p
     const { error } = await supabase.from("audition_follows").delete().eq("user_id", userId).eq("production_id", productionId);
     if (error) return fail(error.message);
   }
-  return done([path, "/calendar", "/following"]);
+  return done([path, "/calendar", "/following", "/auditions"]);
+}
+
+// "I'm Auditioning" for these roles: saves the audition too (calendar and
+// the day-before reminder). Roles are kept by name.
+export async function setAuditionRoles(productionId: string, roles: string[], path: string): Promise<Result> {
+  const { supabase, userId } = await signedIn();
+  if (!userId) return fail("Sign in first.");
+  const clean = [...new Set(roles.map((r) => r.trim().slice(0, 80)).filter(Boolean))].slice(0, 20);
+  const { error } = await supabase
+    .from("audition_follows")
+    .upsert({ user_id: userId, production_id: productionId, roles: clean }, { onConflict: "user_id,production_id" });
+  if (error) return fail(error.message);
+  return done([path, "/calendar", "/following", "/auditions"]);
 }
 
 // ---------------------------------------------------------------------

@@ -11,7 +11,7 @@ import { localTime } from "@/lib/calendar";
 type A = NonNullable<ReturnType<typeof announcement>>;
 
 // "{Name} was just cast as {Role} in {Show} ({Year}) at {Company}"
-export function AnnouncementText({ a }: { a: A }) {
+export function AnnouncementText({ a, myRoles = [] }: { a: A; myRoles?: string[] }) {
   const show = (
     <Link href={a.production.href} className="font-bold">
       {a.production.label}
@@ -60,6 +60,14 @@ export function AnnouncementText({ a }: { a: A }) {
         Auditions for {show} are tomorrow
         {a.audition && <> at {localTime(a.audition.startsAt)}</>}
         {a.audition?.where && <>, {a.audition.where}</>}
+        {myRoles.length > 0 && <>: {myRoles.join(", ")}</>}
+      </span>
+    );
+  }
+  if (a.kind === "audition_role_changed") {
+    return (
+      <span>
+        {company ?? "The company"} changed {myRoles.length === 1 ? `${myRoles[0]}, a role` : "a role"} you’re auditioning for in {show}
       </span>
     );
   }
@@ -89,7 +97,7 @@ export function AnnouncementText({ a }: { a: A }) {
   );
 }
 
-// Want to see (saves the run), Remind me about auditions (while it's
+// Want to see (saves the run), I'm Auditioning (while it's
 // casting), and Dismiss, right in the notification
 export function AnnouncementActions({
   id,
@@ -138,7 +146,7 @@ export function AnnouncementActions({
       onClick={() => run(remind, "reminded")}
       className={`${kind === "auditions_announced" || kind === "audition_match" ? "btn-primary" : "btn-secondary"} min-h-11 px-4 text-[15px]`}
     >
-      Remind me about auditions
+      I’m Auditioning
     </button>
   );
 
@@ -160,7 +168,13 @@ export function AnnouncementActions({
     );
   }
 
-  if (kind === "auditions_announced" || kind === "audition_match" || kind === "audition_reminder" || kind === "audition_details_missing") {
+  if (
+    kind === "auditions_announced" ||
+    kind === "audition_match" ||
+    kind === "audition_reminder" ||
+    kind === "audition_details_missing" ||
+    kind === "audition_role_changed"
+  ) {
     return (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {remindButton}
@@ -168,7 +182,7 @@ export function AnnouncementActions({
           href={kind === "audition_details_missing" ? `${productionHref}#auditions` : productionHref}
           className={kind === "audition_details_missing" ? "btn-primary min-h-11 px-4 text-[15px]" : "text-[15px] font-semibold"}
         >
-          {kind === "audition_details_missing" ? "Add Details" : kind === "audition_match" ? "See the roles" : kind === "audition_reminder" ? "See the details" : "See the dates"}
+          {kind === "audition_details_missing" ? "Add Details" : kind === "audition_match" || kind === "audition_role_changed" ? "See the roles" : kind === "audition_reminder" ? "See the details" : "See the dates"}
         </Link>
         <button type="button" disabled={pending} onClick={() => run(() => dismissNotification(id), "dismissed")} className="btn-text text-[15px]">
           Dismiss

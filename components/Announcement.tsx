@@ -136,7 +136,16 @@ export function AnnouncementActions({
   };
 
   if (done === "saved") return <span className="text-sm font-semibold">Saved to your calendar.</span>;
-  if (done === "reminded") return <span className="text-sm font-semibold">Audition dates will go on your calendar.</span>;
+  if (done === "reminded")
+    return (
+      <span className="text-sm">
+        <strong>Saved to My Auditions.</strong> Next step:{" "}
+        <Link href={`${productionHref}#auditions`} className="font-semibold">
+          sign up with the company
+        </Link>
+        .
+      </span>
+    );
   if (done === "dismissed") return <span className="text-sm text-muted">Dismissed.</span>;
 
   const remindButton = auditions === "offer" && (

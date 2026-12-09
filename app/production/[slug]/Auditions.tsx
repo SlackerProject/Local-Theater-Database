@@ -42,6 +42,7 @@ export function Auditions({
   fits = [],
   stats,
   myRoles = [],
+  company,
 }: {
   productionId: string;
   path: string;
@@ -65,6 +66,8 @@ export function Auditions({
   stats?: { views: number | null; saves: number | null; fits: number | null } | null;
   // The roles the member said they're auditioning for
   myRoles?: string[];
+  // Where to sign up when the details have no link
+  company?: { slug: string; name: string; website: string | null } | null;
 }) {
   const [following, setFollowing] = useState(initiallyFollowing);
   const [picked, setPicked] = useState(myRoles);
@@ -234,10 +237,38 @@ export function Auditions({
             </div>
           </fieldset>
         ))}
+      {/* Saving isn't signing up: say so, and point to the company's next step */}
       {following && !editing && (
-        <p className="m-0 text-sm text-muted">
-          Audition dates go on <Link href="/calendar">your calendar</Link>, and you’ll get a notification when they’re posted.
-        </p>
+        <div role="status" className="callout flex flex-col gap-2.5">
+          <span className="flex flex-col gap-0.5">
+            <strong>
+              Saved to{" "}
+              <Link href="/auditions?view=mine" className="underline">
+                My Auditions
+              </Link>
+            </strong>
+            <span className="text-[15px]">Next step: sign up with {company?.name ?? "the company"}.</span>
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {links.length > 0 ? (
+              links.map((l, i) => (
+                <a key={i} href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="btn-primary min-h-10 gap-1.5 px-4 text-sm">
+                  {l.label} <span aria-hidden="true">↗</span>
+                </a>
+              ))
+            ) : company?.website ? (
+              <a href={company.website} target="_blank" rel="noopener noreferrer nofollow" className="btn-primary min-h-10 gap-1.5 px-4 text-sm">
+                {company.name} Website <span aria-hidden="true">↗</span>
+              </a>
+            ) : (
+              company && (
+                <Link href={`/company/${company.slug}`} className="btn-secondary min-h-10 px-4 text-sm">
+                  See {company.name}
+                </Link>
+              )
+            )}
+          </div>
+        </div>
       )}
       {signedIn && !editing && missing.length > 0 && (precast || upcoming.length > 0) && (
         <div className="callout flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

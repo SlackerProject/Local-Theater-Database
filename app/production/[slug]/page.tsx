@@ -450,6 +450,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
               links={(p.audition_links as AuditionLink[] | null) ?? []}
               following={!!auditionFollow}
               myRoles={auditionFollow?.roles ?? []}
+              company={p.organization ? { slug: p.organization.slug, name: p.organization.name, website: p.organization.website_url } : null}
               pendingMine={!!myAuditionProposal}
               canPublish={hasRole(user, "trusted")}
               roles={auditionRoles}

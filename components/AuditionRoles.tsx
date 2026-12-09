@@ -6,6 +6,8 @@ import { NO_SINGING, NOTES, VOICE_TYPES, noteLabel, type VoiceType } from "@/lib
 import {
   ABOUT_MAX,
   ADULT_AGE_PICKS,
+  ANY_AGE,
+  isAnyAge,
   MAX_ROLES,
   ROLE_GENDERS,
   YOUNG_AGE_PICKS,
@@ -55,6 +57,8 @@ function RoleEditor({
   const set = (patch: Partial<AuditionRole>) => onChange({ ...role, ...patch });
   const noSinging = role.voices.includes(NO_SINGING);
   const picks = role.young ? YOUNG_AGE_PICKS : ADULT_AGE_PICKS;
+  const anyRange = role.young ? ANY_AGE.young : ANY_AGE.adult;
+  const anyAge = isAnyAge(role.young, role.ageMin ? Number(role.ageMin) : null, role.ageMax ? Number(role.ageMax) : null);
   const toggleVoice = (v: VoiceType, on: boolean) =>
     set({ voices: on ? [...role.voices.filter((x) => x !== NO_SINGING), v] : role.voices.filter((x) => x !== v) });
 
@@ -80,10 +84,17 @@ function RoleEditor({
         <legend className={groupLabel}>Age</legend>
         <div className="flex flex-wrap gap-2">
           {picks.map((p) => (
-            <Chip key={p.label} small checked={pickOn(role, p)} onChange={() => set(agePick(role, p))}>
+            <Chip key={p.label} small checked={!anyAge && pickOn(role, p)} onChange={() => set(anyAge ? { ageMin: String(p.min), ageMax: String(p.max) } : agePick(role, p))}>
               {p.label}
             </Chip>
           ))}
+          <Chip
+            small
+            checked={anyAge}
+            onChange={(on) => set(on ? { ageMin: String(anyRange.min), ageMax: String(anyRange.max) } : { ageMin: "", ageMax: "" })}
+          >
+            Any Age
+          </Chip>
         </div>
         <div className="mt-2.5 flex items-end gap-2">
           <label className={small}>

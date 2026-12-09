@@ -32,6 +32,13 @@ export const YOUNG_AGE_PICKS = [
   { label: "16–17", min: 16, max: 17 },
 ];
 
+// "Any Age": every adult age, or every young performer age
+export const ANY_AGE = { adult: { min: 16, max: 99 }, young: { min: 6, max: 17 } };
+export const isAnyAge = (young: boolean, min: number | null, max: number | null) => {
+  const any = young ? ANY_AGE.young : ANY_AGE.adult;
+  return min === any.min && max === any.max;
+};
+
 export const MAX_ROLES = 80;
 export const ABOUT_MAX = 200;
 
@@ -107,7 +114,8 @@ export function roleSummary(r: StoredRole) {
     ? "Non-singing"
     : r.voice_types.map((v) => VOICE_TYPES.find((t) => t.value === v)?.label ?? v).join(", ");
   const range = r.range_low && r.range_high ? `${noteLabel(r.range_low)}–${noteLabel(r.range_high)}` : "";
-  return [gender, ageText(r.age_min, r.age_max), voices, range].filter(Boolean).join(" · ");
+  const age = isAnyAge(r.young, r.age_min, r.age_max) ? "Any age" : ageText(r.age_min, r.age_max);
+  return [gender, age, voices, range].filter(Boolean).join(" · ");
 }
 
 const num = (s: string) => (s.trim() === "" ? null : Number(s));

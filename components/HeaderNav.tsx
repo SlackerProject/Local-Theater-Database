@@ -29,17 +29,17 @@ function WaitingCount({ count, className = "" }: { count: number; className?: st
 
 const waitingLabel = (n: number) => `${n} ${n === 1 ? "decision" : "decisions"} waiting`;
 
-// Across the top on desktop: the three ways to browse
+// Across the top on desktop: the main ways in
 const BROWSE = [
   { href: "/shows", label: "Shows" },
   { href: "/people", label: "People" },
   { href: "/companies", label: "Companies" },
+  { href: "/auditions", label: "Auditions" },
 ];
 // In the account menu and the phone menu, to keep the top of the page
 // clean; the footer links them for everyone
 const EXPLORE = [
   { href: "/map", label: "Theater Map" },
-  { href: "/auditions", label: "Auditions" },
   { href: "/hotlist", label: "Hotlist" },
 ];
 
@@ -51,9 +51,10 @@ function accountGroups(user: NonNullable<User>) {
     {
       title: "You",
       links: [
-        { href: `/u/${user.username}`, label: "Your profile" },
         ...(user.pageSlug ? [{ href: `/person/${user.pageSlug}`, label: "Your page on stage" }] : []),
+        { href: "/acting-profile", label: "Your acting profile" },
         { href: "/following", label: "Shows & follows" },
+        { href: `/u/${user.username}`, label: "Your contributions" },
         { href: "/submissions", label: "Your submissions" },
       ],
     },
@@ -275,7 +276,7 @@ export function HeaderNav({ user }: { user: User }) {
         </button>
         {mobile && (
           <nav aria-label="Main" className="absolute inset-x-0 top-full z-20 flex flex-col border-b border-rule bg-page pb-3 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
-            {/* Signed in, Auditions and Hotlist are in the account part below */}
+            {/* Signed in, the map and Hotlist are in the account part below */}
             {[...BROWSE, ...(user ? [] : EXPLORE)].map((l) => (
               <Link key={l.href} href={l.href} className={menuItem} onClick={() => setMobile(false)}>
                 {l.label}

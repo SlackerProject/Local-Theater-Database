@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { currentTime } from "@/lib/calendar";
-import { showColors, swatch } from "@/lib/palette";
+import { posterFrame, showColors } from "@/lib/palette";
 import { mediaUrl } from "@/lib/media";
 
 // The live Hotlist of productions (unique visitors over the rolling 7
@@ -62,7 +62,7 @@ export async function getHotProductions(limit: number): Promise<HotProduction[]>
     const p = (prods ?? []).find((x) => x.id === h.entity_id);
     if (!p?.show) return [];
     const showTitle = p.title_override ?? p.show.title;
-    const sw = swatch(showColors(p));
+    const sw = posterFrame(showColors(p));
     const dates =
       p.opening_date && p.closing_date && p.opening_date !== p.closing_date
         ? `${shortDate(p.opening_date)} – ${shortDate(p.closing_date)}`

@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { showColors, swatch } from "@/lib/palette";
+import { posterFrame, showColors } from "@/lib/palette";
 import { mediaUrl } from "@/lib/media";
 import { currentTime, localDate } from "@/lib/calendar";
 
@@ -44,7 +44,7 @@ const shortDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("
 
 export function toTile(p: ProdRow): Tile {
   const showTitle = p.title_override ?? p.show?.title ?? "Untitled";
-  const sw = swatch(showColors(p));
+  const sw = posterFrame(showColors(p));
   const dates =
     p.opening_date && p.closing_date && p.opening_date !== p.closing_date
       ? `${shortDate(p.opening_date)} – ${shortDate(p.closing_date)}`

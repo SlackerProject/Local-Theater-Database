@@ -6,7 +6,7 @@ import { getCurrentUser, type CurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { comingUpFromFollows, homeCounts, playingNow } from "@/lib/home";
 import { currentTime, localDay, localTime } from "@/lib/calendar";
-import { showColors, swatch } from "@/lib/palette";
+import { posterFrame, showColors, swatch } from "@/lib/palette";
 import { mediaUrl } from "@/lib/media";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { HotlistBox, LatestUpdateBar, PlayingNow, TileGrid, UpdatesBox } from "@/components/home/HomeParts";
@@ -360,7 +360,7 @@ async function FollowingThumbs({ userId }: { userId: string }) {
           <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-3 p-0">
             {productions.map((p) => {
               const title = p.title_override ?? p.show!.title;
-              const sw = swatch(showColors(p));
+              const sw = posterFrame(showColors(p));
               const poster = mediaUrl(p.poster?.thumb_key);
               return (
                 <li key={p.id}>

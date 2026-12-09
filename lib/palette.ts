@@ -220,6 +220,13 @@ export function swatch(c: ShowColors) {
     const ink = contrast(SITE_INK, c.accent) >= contrast(WHITE, c.accent) ? SITE_INK : WHITE;
     return { background: c.accent, borderColor: mix(c.accent, "#000000", 0.2), ink };
   }
+  return posterFrame(c);
+}
+
+// The frame behind a poster thumbnail: always the poster's own ground, so a
+// poster that doesn't fill its frame blends into it
+export function posterFrame(c: ShowColors) {
+  if (!c.hasPalette) return { background: "#F5F5F4", borderColor: NO_POSTER.edge, ink: SITE_INK };
   return { background: c.ground, borderColor: c.edge, ink: c.ink };
 }
 

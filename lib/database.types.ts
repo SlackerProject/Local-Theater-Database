@@ -39,6 +39,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      acting_profiles: {
+        Row: {
+          age_max: number | null
+          age_min: number | null
+          latitude: number | null
+          longitude: number | null
+          plays: string[]
+          postal_code: string | null
+          radius_miles: number
+          range_high: string | null
+          range_low: string | null
+          updated_at: string
+          user_id: string
+          voice_types: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          age_max?: number | null
+          age_min?: number | null
+          latitude?: number | null
+          longitude?: number | null
+          plays?: string[]
+          postal_code?: string | null
+          radius_miles?: number
+          range_high?: string | null
+          range_low?: string | null
+          updated_at?: string
+          user_id: string
+          voice_types?: string[]
+        }
+        Update: {
+          age_max?: number | null
+          age_min?: number | null
+          latitude?: number | null
+          longitude?: number | null
+          plays?: string[]
+          postal_code?: string | null
+          radius_miles?: number
+          range_high?: string | null
+          range_low?: string | null
+          updated_at?: string
+          user_id?: string
+          voice_types?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acting_profiles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audition_follows: {
         Row: {
           created_at: string

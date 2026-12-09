@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { showColors, swatch } from "@/lib/palette";
+import { getCurrentUser } from "@/lib/auth";
+import { posterFrame, showColors } from "@/lib/palette";
 import { mediaUrl } from "@/lib/media";
 import { currentTime, localDay, localTime } from "@/lib/calendar";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
@@ -18,19 +19,38 @@ export default function AuditionsPage() {
     <>
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col gap-8 px-4 pb-16 pt-8 md:px-8 md:pt-12">
-        <div className="flex flex-col gap-2">
-          <h1 className="display text-[40px] md:text-[56px]">Auditions</h1>
-          <p className="m-0 italic text-muted">
-            Productions with auditions coming up, soonest first. Open one to see every session and press “Remind me about
-            auditions”.
-          </p>
-        </div>
+        <h1 className="display text-[40px] md:text-[56px]">Auditions</h1>
+        <Suspense fallback={null}>
+          <ActingProfileLink />
+        </Suspense>
         <Suspense fallback={<p className="text-muted">Loading…</p>}>
           <List />
         </Suspense>
       </main>
       <SiteFooter />
     </>
+  );
+}
+
+// Where actors set up (or edit) what they can be cast as
+async function ActingProfileLink() {
+  await connection();
+  const user = await getCurrentUser();
+  let has = false;
+  if (user) {
+    const supabase = await createClient();
+    const { data } = await supabase.from("acting_profiles").select("user_id").eq("user_id", user.id).maybeSingle();
+    has = !!data;
+  }
+  return has ? (
+    <Link href="/acting-profile" className="self-start font-semibold">
+      Edit your acting profile
+    </Link>
+  ) : (
+    <Link href="/acting-profile" className="link-quiet callout flex items-center justify-between gap-4 font-semibold">
+      <span>Set up your acting profile to see auditions that fit you.</span>
+      <span aria-hidden="true">→</span>
+    </Link>
   );
 }
 
@@ -74,7 +94,7 @@ async function List() {
       {rows.map(({ next: a, count }) => {
         const p = a.production!;
         const title = p.title_override ?? p.show!.title;
-        const sw = swatch(showColors(p));
+        const sw = posterFrame(showColors(p));
         const poster = mediaUrl(p.poster?.thumb_key);
         const where = a.venue ? [a.venue.name, a.venue.town].filter(Boolean).join(", ") : a.place;
         return (

@@ -26,7 +26,7 @@ export function BadgeMessage({ messages, profileHref }: { messages: string[]; pr
           </span>
         )}
         <Link href={profileHref} onClick={dismiss} className="text-[15px] font-semibold">
-          See your profile
+          See your badges
         </Link>
         <button type="button" onClick={dismiss} aria-label="Dismiss" className="ml-auto inline-flex h-9 w-9 cursor-pointer items-center justify-center border-0 bg-transparent">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">

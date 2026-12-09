@@ -6,14 +6,14 @@ import { notFound } from "next/navigation";
 import { getCurrentUser, hasRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { COLLECTIBLES, LEVELS, METALS, levelFor, nextLevel, nextMetal, progressHint } from "@/lib/badges";
-import { showColors, swatch } from "@/lib/palette";
+import { posterFrame, showColors } from "@/lib/palette";
 import { mediaUrl } from "@/lib/media";
 import { currentTime } from "@/lib/calendar";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { CollectibleIcon, Medal } from "@/components/badges/Medal";
 import { ShowSeenToggle } from "./ShowSeenToggle";
 
-export const metadata: Metadata = { title: "Contributor Profile" };
+export const metadata: Metadata = { title: "Contributions" };
 
 export default function ProfilePage({ params }: PageProps<"/u/[username]">) {
   return (
@@ -61,7 +61,7 @@ async function Profile({ params }: Pick<PageProps<"/u/[username]">, "params">) {
     return (
       <section className="flex flex-col gap-2">
         <h1 className="m-0 text-[36px] font-extrabold leading-none tracking-[-0.03em] md:text-[44px]">{profile.display_name}</h1>
-        <p className="m-0 text-muted">This contributor profile is private.</p>
+        <p className="m-0 text-muted">These contributions are private.</p>
       </section>
     );
   }
@@ -305,7 +305,7 @@ async function Profile({ params }: Pick<PageProps<"/u/[username]">, "params">) {
               {seenList.length ? (
                 <div className="grid grid-cols-3 gap-3 md:grid-cols-6">
                   {seenList.map((p) => {
-                    const sw = swatch(showColors(p));
+                    const sw = posterFrame(showColors(p));
                     const title = p.title_override ?? p.show?.title ?? "";
                     const poster = mediaUrl(p.poster?.thumb_key);
                     return (

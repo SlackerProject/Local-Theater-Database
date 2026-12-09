@@ -14,7 +14,7 @@ const EDGE_TTL = 60;
 
 // Pages that are personal, change data, or are Next.js/Cloudflare internals
 const NEVER_CACHE = [
-  "/_next", "/cdn-cgi", "/api", "/auth", "/add", "/edit", "/moderate", "/settings",
+  "/_next", "/cdn-cgi", "/api", "/auth", "/add", "/edit", "/moderate", "/settings", "/acting-profile",
   "/notifications", "/calendar", "/following", "/submissions", "/updates/new",
   "/forgot-password", "/reset-password",
 ];

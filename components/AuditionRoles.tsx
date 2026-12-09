@@ -11,6 +11,7 @@ import {
   YOUNG_AGE_PICKS,
   cleanRoles,
   emptyRole,
+  showSings,
   isComplete,
   roleSummary,
   suggestedRoles,
@@ -37,7 +38,19 @@ const pickOn = (r: AuditionRole, pick: { min: number; max: number }) =>
   !!r.ageMin && !!r.ageMax && Number(r.ageMin) <= pick.min && Number(r.ageMax) >= pick.max;
 
 // The details of one role, opened in place
-function RoleEditor({ role, onChange, onRemove, onDone }: { role: AuditionRole; onChange: (r: AuditionRole) => void; onRemove: () => void; onDone: () => void }) {
+function RoleEditor({
+  role,
+  sings,
+  onChange,
+  onRemove,
+  onDone,
+}: {
+  role: AuditionRole;
+  sings: boolean;
+  onChange: (r: AuditionRole) => void;
+  onRemove: () => void;
+  onDone: () => void;
+}) {
   const id = useId();
   const set = (patch: Partial<AuditionRole>) => onChange({ ...role, ...patch });
   const noSinging = role.voices.includes(NO_SINGING);
@@ -114,6 +127,7 @@ function RoleEditor({ role, onChange, onRemove, onDone }: { role: AuditionRole; 
         </div>
       </fieldset>
 
+      {sings && (
       <fieldset className="m-0 border-0 p-0">
         <legend className={groupLabel}>Voice</legend>
         <div className="flex flex-wrap gap-2">
@@ -155,6 +169,7 @@ function RoleEditor({ role, onChange, onRemove, onDone }: { role: AuditionRole; 
           </div>
         )}
       </fieldset>
+      )}
 
       <label className={small}>
         <span>
@@ -163,7 +178,7 @@ function RoleEditor({ role, onChange, onRemove, onDone }: { role: AuditionRole; 
         <input
           value={role.about}
           maxLength={ABOUT_MAX}
-          placeholder="Comic timing; strong belt"
+          placeholder={sings ? "Comic timing; strong belt" : "Comic timing; British accent"}
           onChange={(e) => set({ about: e.target.value })}
           className="field h-12 w-full max-w-[560px] px-3"
         />
@@ -192,6 +207,7 @@ export function AuditionRoles({
   productionId,
   focusIncomplete = 0,
   autoSeed = true,
+  showType,
 }: {
   roles: AuditionRole[];
   allGenders: boolean;
@@ -202,8 +218,27 @@ export function AuditionRoles({
   // false: list the show's roles only when asked (the optional Auditions
   // section of Add a production)
   autoSeed?: boolean;
+  // The show's type ("play" asks no voice); looked up when not given
+  showType?: string | null;
 }) {
   const [wantSeed, setWantSeed] = useState(autoSeed);
+  const [lookedUp, setLookedUp] = useState<{ showId: string; type: string | null } | null>(null);
+  const type = showType !== undefined ? showType : lookedUp && lookedUp.showId === showId ? lookedUp.type : null;
+  const sings = showSings(type);
+  const complete = (r: AuditionRole) => isComplete(r, sings);
+
+  useEffect(() => {
+    if (showType !== undefined || !showId) return;
+    let live = true;
+    import("@/lib/supabase/client")
+      .then(({ createClient }) => createClient().from("shows").select("type").eq("id", showId).maybeSingle())
+      .then(({ data }) => {
+        if (live) setLookedUp({ showId, type: data?.type ?? null });
+      });
+    return () => {
+      live = false;
+    };
+  }, [showType, showId]);
   const [open, setOpen] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const rowRefs = useRef<(HTMLLIElement | null)[]>([]);
@@ -229,7 +264,7 @@ export function AuditionRoles({
   const [scrollTo, setScrollTo] = useState<number | null>(null);
   if (focusIncomplete !== seenFocus) {
     setSeenFocus(focusIncomplete);
-    const i = roles.findIndex((r) => !isComplete(r));
+    const i = roles.findIndex((r) => !complete(r));
     if (i >= 0) {
       setOpen(i);
       setScrollTo(i);
@@ -254,7 +289,7 @@ export function AuditionRoles({
     setOpen(roles.length);
   };
 
-  const done = roles.filter(isComplete).length;
+  const done = roles.filter(complete).length;
   const hasEnsemble = roles.some((r) => r.name.trim().toLowerCase() === "ensemble");
 
   return (
@@ -278,7 +313,7 @@ export function AuditionRoles({
       {roles.length > 0 && (
         <ul className="m-0 flex max-w-[720px] list-none flex-col border-t border-rule p-0">
           {roles.map((r, i) => {
-            const complete = isComplete(r);
+            const isDone = complete(r);
             const summary = roleSummary(cleanRoles([r]).clean[0]);
             return (
               <li
@@ -290,7 +325,7 @@ export function AuditionRoles({
               >
                 {open === i ? (
                   <div className="py-2">
-                    <RoleEditor role={r} onChange={(next) => setRole(i, next)} onRemove={() => remove(i)} onDone={() => setOpen(null)} />
+                    <RoleEditor role={r} sings={sings} onChange={(next) => setRole(i, next)} onRemove={() => remove(i)} onDone={() => setOpen(null)} />
                   </div>
                 ) : (
                   <button
@@ -306,7 +341,7 @@ export function AuditionRoles({
                       </span>
                       {summary && <span className="text-[15px] text-muted">{summary}</span>}
                     </span>
-                    {complete ? (
+                    {isDone ? (
                       <span className="flex items-center gap-1 text-sm font-semibold text-muted">
                         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M5 12.5l4.5 4.5L19 7.5" />

@@ -2,6 +2,10 @@
 // and "a company you follow announced a production".
 
 export const ANNOUNCEMENT_KINDS = ["cast_announcement", "company_announcement", "auditions_announced", "award_nomination", "award_win"] as const;
+// Audition alerts: a role fits the member's audition profile; a saved
+// audition is tomorrow
+export const AUDITION_ALERT_KINDS = ["audition_match", "audition_reminder"] as const;
+type Kind = (typeof ANNOUNCEMENT_KINDS)[number] | (typeof AUDITION_ALERT_KINDS)[number];
 const AWARD_KINDS = ["award_nomination", "award_win"];
 
 // What the member has already done about each announced production, so the
@@ -32,6 +36,11 @@ export const ANNOUNCEMENT_SELECT = `id, kind, status, created_at,
   credit:credits(kind, role_name, character:show_characters(name)),
   award:award_entries(category:award_categories(name), ceremony:award_ceremonies(slug, name, season))`;
 
+// For the audition alerts: the session a reminder is about, and its place
+export const AUDITION_ALERT_SELECT = `id, kind, status, created_at,
+  production:productions(id, slug, year, title_override, show:shows(title), organization:organizations(slug, name)),
+  audition:auditions!notifications_audition_id_fkey(starts_at, place, venue:locations(name))`;
+
 type Row = {
   kind: string;
   production: {
@@ -42,9 +51,10 @@ type Row = {
     show: { title: string } | null;
     organization: { slug: string; name: string } | null;
   } | null;
-  person: { slug: string; display_name: string } | null;
-  credit: { kind: string; role_name: string | null; character: { name: string } | null } | null;
+  person?: { slug: string; display_name: string } | null;
+  credit?: { kind: string; role_name: string | null; character: { name: string } | null } | null;
   award?: { category: { name: string } | null; ceremony: { slug: string; name: string; season: string } | null } | null;
+  audition?: { starts_at: string; place: string | null; venue: { name: string } | null } | null;
 };
 
 // Whether to offer "Remind me about auditions": for productions that are
@@ -56,7 +66,8 @@ export function auditionOffer(
 ): "offer" | "following" | null {
   if (ctx.auditions.has(productionId)) return "following";
   if (AWARD_KINDS.includes(kind)) return null;
-  if (kind === "auditions_announced" || (kind === "company_announcement" && !ctx.cast.has(productionId))) return "offer";
+  if (kind === "audition_reminder") return null;
+  if (kind === "auditions_announced" || kind === "audition_match" || (kind === "company_announcement" && !ctx.cast.has(productionId))) return "offer";
   return null;
 }
 
@@ -79,7 +90,7 @@ export function announcement(n: Row) {
   if (AWARD_KINDS.includes(n.kind) && !award) return null;
   if (award && !p?.show) {
     return {
-      kind: n.kind as (typeof ANNOUNCEMENT_KINDS)[number],
+      kind: n.kind as Kind,
       productionId: "",
       production: { href: `/person/${n.person!.slug}`, label: "" },
       company: null,
@@ -87,12 +98,13 @@ export function announcement(n: Row) {
       verb: "",
       role: null,
       award,
+      audition: null,
     };
   }
   if (!p?.show) return null;
   const role = n.credit?.character?.name ?? n.credit?.role_name ?? null;
   return {
-    kind: n.kind as (typeof ANNOUNCEMENT_KINDS)[number],
+    kind: n.kind as Kind,
     productionId: p.id,
     production: { href: `/production/${p.slug}`, label: `${p.title_override ?? p.show.title} (${p.year})` },
     company: p.organization ? { href: `/company/${p.organization.slug}`, label: p.organization.name } : null,
@@ -100,5 +112,8 @@ export function announcement(n: Row) {
     verb: n.credit?.kind === "crew" ? "joined the team" : "was just cast",
     role,
     award,
+    audition: n.audition
+      ? { startsAt: n.audition.starts_at, where: n.audition.venue?.name ?? n.audition.place ?? null }
+      : null,
   };
 }

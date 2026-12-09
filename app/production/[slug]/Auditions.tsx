@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { setAuditionFollow, submitAuditions } from "@/app/follow-actions";
 import { AuditionFields, type LocationOption } from "@/components/AuditionFields";
 import { emptySession, type AuditionDetails, type AuditionLink, type AuditionSession } from "@/lib/auditions";
-import { fromStored, isComplete, roleSummary, type StoredRole } from "@/lib/auditionRoles";
+import { fromStored, isComplete, roleSummary, showSings, type StoredRole } from "@/lib/auditionRoles";
 
 export type AuditionRow = {
   id: string;
@@ -37,6 +37,7 @@ export function Auditions({
   roles,
   allGenders,
   showId,
+  showType,
   fits = [],
 }: {
   productionId: string;
@@ -55,6 +56,7 @@ export function Auditions({
   roles: StoredRole[];
   allGenders: boolean;
   showId: string;
+  showType: string;
   // Indexes of the roles that fit the member's audition profile
   fits?: number[];
 }) {
@@ -172,6 +174,7 @@ export function Auditions({
           roles={roles}
           allGenders={allGenders}
           showId={showId}
+          showType={showType}
           productionId={productionId}
           canPublish={canPublish}
           onCancel={() => setEditing(false)}
@@ -212,6 +215,7 @@ function AuditionForm({
   roles,
   allGenders,
   showId,
+  showType,
   productionId,
   canPublish,
   onCancel,
@@ -225,6 +229,7 @@ function AuditionForm({
   roles: StoredRole[];
   allGenders: boolean;
   showId: string;
+  showType: string;
   productionId: string;
   canPublish: boolean;
   onCancel: () => void;
@@ -242,7 +247,7 @@ function AuditionForm({
   // The gentle check before saving: roles still missing details
   const [checking, setChecking] = useState(false);
   const [focus, setFocus] = useState(0);
-  const missing = details.roles.filter((r) => !isComplete(r)).length;
+  const missing = details.roles.filter((r) => !isComplete(r, showSings(showType))).length;
 
   async function save(anyway = false) {
     if (missing && !anyway) return setChecking(true);
@@ -260,6 +265,7 @@ function AuditionForm({
         locations={locations}
         defaultLocationId={defaultLocationId}
         showId={showId}
+        showType={showType}
         productionId={productionId}
         focusIncomplete={focus}
       />
@@ -307,9 +313,27 @@ function RolesList({ roles, allGenders, fits }: { roles: StoredRole[]; allGender
   return (
     <div className="flex flex-col gap-2 pt-1">
       {roles.length > 0 && (
-        <>
-          <h3 className="subheading">Roles</h3>
-          <ul className="m-0 flex max-w-[720px] list-none flex-col border-t border-rule p-0">
+        // Closed at first; the line says how many roles (and how many fit)
+        <details className="group/roles max-w-[720px]">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 [&::-webkit-details-marker]:hidden">
+            <svg
+              viewBox="0 0 16 16"
+              aria-hidden
+              className="size-4 shrink-0 fill-none stroke-current transition-transform group-open/roles:rotate-90"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M6 3l5 5-5 5" />
+            </svg>
+            <span className="subheading m-0">Roles ({roles.length})</span>
+            {fits.length > 0 && (
+              <span className="tag">
+                {fits.length} {fits.length === 1 ? "fits" : "fit"} you
+              </span>
+            )}
+          </summary>
+          <ul className="m-0 mt-1 flex list-none flex-col border-t border-rule p-0">
             {roles.map((r, i) => {
               const summary = roleSummary(r);
               return (
@@ -325,7 +349,7 @@ function RolesList({ roles, allGenders, fits }: { roles: StoredRole[]; allGender
               );
             })}
           </ul>
-        </>
+        </details>
       )}
       {allGenders && <p className="m-0 font-semibold">Performers of all gender identities are encouraged to audition.</p>}
     </div>

@@ -453,6 +453,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
               fits={actingProfile ? fittingRoles(auditionRoles, actingProfile as MatchProfile, p.audition_all_genders) : []}
               allGenders={p.audition_all_genders}
               showId={p.show.id}
+              showType={p.show.type}
             />
           )}
           <section className="flex flex-col gap-3.5">

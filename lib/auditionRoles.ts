@@ -86,8 +86,11 @@ export const fromStored = (r: StoredRole): AuditionRole => ({
 });
 
 // Complete = enough to match actors: ages, who the character is, and voice
-// (or Non-singing). Range and About are extras.
-export const isComplete = (r: AuditionRole) => !!(r.ageMin && r.ageMax && r.gender && r.voices.length);
+// (or Non-singing) when the show sings. Range and About are extras.
+export const isComplete = (r: AuditionRole, sings = true) => !!(r.ageMin && r.ageMax && r.gender && (!sings || r.voices.length));
+
+// Plays have no singing roles, so no voice to ask about
+export const showSings = (type: string | null | undefined) => type !== "play";
 
 const ageText = (min: number | null, max: number | null) =>
   min !== null && max !== null ? (max >= 99 ? `${min}+` : min === max ? `${min}` : `${min}–${max}`) : min !== null ? `${min}+` : max !== null ? `up to ${max}` : "";

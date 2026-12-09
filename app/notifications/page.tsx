@@ -6,7 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { describeChanges, type Revision } from "@/lib/changes";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
-import { ANNOUNCEMENT_KINDS, ANNOUNCEMENT_SELECT, announcement, announcementContext, auditionOffer } from "@/lib/announcements";
+import { ANNOUNCEMENT_KINDS, ANNOUNCEMENT_SELECT, AUDITION_ALERT_KINDS, AUDITION_ALERT_SELECT, announcement, announcementContext, auditionOffer } from "@/lib/announcements";
 import { AnnouncementActions, AnnouncementText } from "@/components/Announcement";
 import { ContributorMedal, pointsFor } from "@/components/badges/ContributorMedal";
 import { SiteUpdateNotice } from "@/components/SiteUpdateNotice";
@@ -41,7 +41,7 @@ async function Notifications() {
   if (!user) redirect("/signin?next=/notifications");
 
   const supabase = await createClient();
-  const [{ data: rows }, { data: page }, { data: news }, { data: siteUpdates }, { data: replies }] = await Promise.all([
+  const [{ data: rows }, { data: page }, { data: news }, { data: siteUpdates }, { data: replies }, { data: alerts }] = await Promise.all([
     supabase
       .from("notifications")
       .select("id, status, resolution, dispute_note, created_at, revision:revisions(id, entity_table, entity_id, action, before, after, changed_by, changed_at)")
@@ -71,6 +71,13 @@ async function Notifications() {
       .eq("kind", "feedback_reply")
       .order("created_at", { ascending: false })
       .limit(20),
+    supabase
+      .from("notifications")
+      .select(AUDITION_ALERT_SELECT)
+      .eq("user_id", user.id)
+      .in("kind", [...AUDITION_ALERT_KINDS])
+      .order("created_at", { ascending: false })
+      .limit(30),
   ]);
   // One entry per piece of feedback (the newest notification for it)
   const feedback = [...new Map((replies ?? []).filter((n) => n.feedback).map((n) => [n.feedback!.id, n] as const)).values()];
@@ -85,11 +92,46 @@ async function Notifications() {
   const ctx = await announcementContext(
     supabase,
     user.id,
-    (news ?? []).flatMap((n) => (n.production ? [n.production.id] : [])),
+    [...(news ?? []), ...(alerts ?? [])].flatMap((n) => (n.production ? [n.production.id] : [])),
   );
+
+  const announcementItem = (n: NonNullable<typeof news>[number] | NonNullable<typeof alerts>[number]) => {
+    const a = announcement(n);
+    if (!a) return null;
+    const unread = n.status === "unread";
+    return (
+      <li key={n.id} className="flex gap-3 border-b border-rule py-4">
+        <span aria-hidden="true" className={`mt-2 h-2.5 w-2.5 flex-none rounded-full ${unread ? "bg-ink" : "bg-transparent"}`} />
+        <div className={`flex min-w-0 flex-1 flex-col gap-2 ${unread ? "" : "text-muted"}`}>
+          <span>
+            <AnnouncementText a={a} />
+            {unread && <span className="sr-only"> (new)</span>}
+          </span>
+          <span className="text-sm text-muted">{formatWhen(n.created_at)}</span>
+          {unread && (
+            <AnnouncementActions
+              id={n.id}
+              kind={a.kind}
+              productionId={a.productionId}
+              productionHref={a.production.href}
+              saved={ctx.saved.has(a.productionId)}
+              auditions={auditionOffer(a.kind, a.productionId, ctx)}
+            />
+          )}
+        </div>
+      </li>
+    );
+  };
 
   return (
     <>
+      {!!alerts?.length && (
+        <section className="flex flex-col gap-3">
+          <h2 className="heading">Auditions</h2>
+          <ul className="m-0 flex list-none flex-col border-t border-rule p-0">{alerts.map(announcementItem)}</ul>
+        </section>
+      )}
+
       {feedback.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="heading">Replies to Your Feedback</h2>
@@ -143,33 +185,7 @@ async function Notifications() {
         <h2 className="heading">From People and Companies You Follow</h2>
         {news?.length ? (
           <ul className="m-0 flex list-none flex-col border-t border-rule p-0">
-            {news.map((n) => {
-              const a = announcement(n);
-              if (!a) return null;
-              const unread = n.status === "unread";
-              return (
-                <li key={n.id} className="flex gap-3 border-b border-rule py-4">
-                  <span aria-hidden="true" className={`mt-2 h-2.5 w-2.5 flex-none rounded-full ${unread ? "bg-ink" : "bg-transparent"}`} />
-                  <div className={`flex min-w-0 flex-1 flex-col gap-2 ${unread ? "" : "text-muted"}`}>
-                    <span>
-                      <AnnouncementText a={a} />
-                      {unread && <span className="sr-only"> (new)</span>}
-                    </span>
-                    <span className="text-sm text-muted">{formatWhen(n.created_at)}</span>
-                    {unread && (
-                      <AnnouncementActions
-                        id={n.id}
-                        kind={a.kind}
-                        productionId={a.productionId}
-                        productionHref={a.production.href}
-                        saved={ctx.saved.has(a.productionId)}
-                        auditions={auditionOffer(a.kind, a.productionId, ctx)}
-                      />
-                    )}
-                  </div>
-                </li>
-              );
-            })}
+            {news.map(announcementItem)}
           </ul>
         ) : (
           <p className="m-0 text-muted">

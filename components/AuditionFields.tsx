@@ -39,6 +39,7 @@ export function AuditionFields({
   productionId,
   focusIncomplete,
   autoSeed = true,
+  showType,
 }: {
   value: AuditionDetails;
   onChange: (next: AuditionDetails) => void;
@@ -49,6 +50,7 @@ export function AuditionFields({
   productionId?: string;
   focusIncomplete?: number;
   autoSeed?: boolean;
+  showType?: string | null;
 }) {
   const set = (patch: Partial<AuditionDetails>) => onChange({ ...value, ...patch });
   // The roles list may answer after a moment (loading the show's roles), so
@@ -130,6 +132,7 @@ export function AuditionFields({
         productionId={productionId}
         focusIncomplete={focusIncomplete}
         autoSeed={autoSeed}
+        showType={showType}
       />
 
       <label className="flex flex-col gap-1 text-sm font-semibold">

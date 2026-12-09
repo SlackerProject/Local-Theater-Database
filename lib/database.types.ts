@@ -1290,6 +1290,7 @@ export type Database = {
       }
       notifications: {
         Row: {
+          audition_id: string | null
           award_entry_id: string | null
           bug_report_id: string | null
           created_at: string
@@ -1309,6 +1310,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          audition_id?: string | null
           award_entry_id?: string | null
           bug_report_id?: string | null
           created_at?: string
@@ -1327,6 +1329,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          audition_id?: string | null
           award_entry_id?: string | null
           bug_report_id?: string | null
           created_at?: string
@@ -1345,6 +1348,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "notifications_audition_id_fkey"
+            columns: ["audition_id"]
+            isOneToOne: false
+            referencedRelation: "auditions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "notifications_award_entry_id_fkey"
             columns: ["award_entry_id"]
@@ -2427,6 +2437,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      audition_point: {
+        Args: { p_production: string }
+        Returns: Record<string, unknown>
+      }
       bulk_import_add: {
         Args: {
           p_id: string
@@ -2643,6 +2657,10 @@ export type Database = {
         Args: { p_slug: string; p_table: string }
         Returns: string
       }
+      miles_between: {
+        Args: { lat1: number; lat2: number; lng1: number; lng2: number }
+        Returns: number
+      }
       moderation_pending_count: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -2655,6 +2673,10 @@ export type Database = {
       my_calendar_feed: { Args: { p_reset?: boolean }; Returns: string }
       my_person_id: { Args: Record<PropertyKey, never>; Returns: string }
       name_match_key: { Args: { p: string }; Returns: string }
+      notify_audition_matches: {
+        Args: { p_except: string; p_production: string }
+        Returns: undefined
+      }
       owner_add_credit: {
         Args: {
           p_character_id: string
@@ -2860,6 +2882,20 @@ export type Database = {
         Args: { p_approve: boolean; p_media_id: string; p_note?: string }
         Returns: undefined
       }
+      role_fits: {
+        Args: {
+          a: Omit<
+            Database["public"]["Tables"]["acting_profiles"]["Row"],
+            Database["public"]["Tables"]["acting_profiles"]["ComputedFields"]
+          >
+          p_all_genders: boolean
+          r: Omit<
+            Database["public"]["Tables"]["audition_roles"]["Row"],
+            Database["public"]["Tables"]["audition_roles"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       save_post: {
         Args: {
           p_body: string
@@ -2881,6 +2917,10 @@ export type Database = {
       }
       season_year: { Args: { p_season: string }; Returns: number }
       seen_count: { Args: { p_person_id: string }; Returns: number }
+      send_audition_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       send_feedback: {
         Args: {
           p_details?: Json

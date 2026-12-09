@@ -815,6 +815,7 @@ export function AddProductionForm({
               defaultLocationId={state.location.choice.kind === "existing" ? state.location.choice.match.id : ""}
               showId={state.show.choice.kind === "existing" ? state.show.choice.match.id : null}
               autoSeed={false}
+              showType={state.show.choice.kind === "existing" ? undefined : state.show.type || null}
             />
           </section>
         )}

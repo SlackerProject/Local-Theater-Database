@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { dismissNotification, setAuditionFollow, wantToSeeFromNotification } from "@/app/follow-actions";
 import type { announcement } from "@/lib/announcements";
 import { ceremonyHref } from "@/lib/awards";
+import { localTime } from "@/lib/calendar";
 
 type A = NonNullable<ReturnType<typeof announcement>>;
 
@@ -34,6 +35,23 @@ export function AnnouncementText({ a }: { a: A }) {
           </>
         )}
         {a.production.label && <> for {show}</>}
+      </span>
+    );
+  }
+  if (a.kind === "audition_match") {
+    return (
+      <span>
+        {show}
+        {company && <> at {company}</>} has a role that fits you
+      </span>
+    );
+  }
+  if (a.kind === "audition_reminder") {
+    return (
+      <span>
+        Auditions for {show} are tomorrow
+        {a.audition && <> at {localTime(a.audition.startsAt)}</>}
+        {a.audition?.where && <>, {a.audition.where}</>}
       </span>
     );
   }
@@ -110,7 +128,7 @@ export function AnnouncementActions({
       type="button"
       disabled={pending}
       onClick={() => run(remind, "reminded")}
-      className={`${kind === "auditions_announced" ? "btn-primary" : "btn-secondary"} min-h-11 px-4 text-[15px]`}
+      className={`${kind === "auditions_announced" || kind === "audition_match" ? "btn-primary" : "btn-secondary"} min-h-11 px-4 text-[15px]`}
     >
       Remind me about auditions
     </button>
@@ -134,12 +152,12 @@ export function AnnouncementActions({
     );
   }
 
-  if (kind === "auditions_announced") {
+  if (kind === "auditions_announced" || kind === "audition_match" || kind === "audition_reminder") {
     return (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {remindButton}
         <Link href={productionHref} className="text-[15px] font-semibold">
-          See the dates
+          {kind === "audition_match" ? "See the roles" : kind === "audition_reminder" ? "See the details" : "See the dates"}
         </Link>
         <button type="button" disabled={pending} onClick={() => run(() => dismissNotification(id), "dismissed")} className="btn-text text-[15px]">
           Dismiss

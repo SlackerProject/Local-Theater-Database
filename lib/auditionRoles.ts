@@ -92,6 +92,11 @@ export const isComplete = (r: AuditionRole, sings = true) => !!(r.ageMin && r.ag
 // Plays have no singing roles, so no voice to ask about
 export const showSings = (type: string | null | undefined) => type !== "play";
 
+// A Full Breakdown: at least one role, and every role described (the same
+// rule as full_breakdown() in the database)
+export const isFullBreakdown = (roles: StoredRole[], sings: boolean) =>
+  roles.length > 0 && roles.every((r) => r.age_min != null && r.age_max != null && !!r.gender && (!sings || r.voice_types.length > 0));
+
 const ageText = (min: number | null, max: number | null) =>
   min !== null && max !== null ? (max >= 99 ? `${min}+` : min === max ? `${min}` : `${min}–${max}`) : min !== null ? `${min}+` : max !== null ? `up to ${max}` : "";
 

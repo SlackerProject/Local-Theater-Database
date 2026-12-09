@@ -4,7 +4,7 @@
 export const ANNOUNCEMENT_KINDS = ["cast_announcement", "company_announcement", "auditions_announced", "award_nomination", "award_win"] as const;
 // Audition alerts: a role fits the member's audition profile; a saved
 // audition is tomorrow
-export const AUDITION_ALERT_KINDS = ["audition_match", "audition_reminder"] as const;
+export const AUDITION_ALERT_KINDS = ["audition_match", "audition_reminder", "audition_details_missing"] as const;
 type Kind = (typeof ANNOUNCEMENT_KINDS)[number] | (typeof AUDITION_ALERT_KINDS)[number];
 const AWARD_KINDS = ["award_nomination", "award_win"];
 
@@ -66,7 +66,7 @@ export function auditionOffer(
 ): "offer" | "following" | null {
   if (ctx.auditions.has(productionId)) return "following";
   if (AWARD_KINDS.includes(kind)) return null;
-  if (kind === "audition_reminder") return null;
+  if (kind === "audition_reminder" || kind === "audition_details_missing") return null;
   if (kind === "auditions_announced" || kind === "audition_match" || (kind === "company_announcement" && !ctx.cast.has(productionId))) return "offer";
   return null;
 }

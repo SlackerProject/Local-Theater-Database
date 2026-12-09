@@ -8,7 +8,7 @@ import { currentTime } from "@/lib/calendar";
 import { AuditionList } from "@/components/AuditionList";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { fittingRoles, milesBetween, type MatchProfile } from "@/lib/matching";
-import type { StoredRole } from "@/lib/auditionRoles";
+import { isFullBreakdown, showSings, type StoredRole } from "@/lib/auditionRoles";
 
 export const metadata: Metadata = { title: "Auditions" };
 
@@ -58,7 +58,7 @@ async function Finder({ searchParams }: Pick<PageProps<"/auditions">, "searchPar
            color_ground, color_ground_2, color_ink, color_soft, color_accent, color_edge,
            location:locations(latitude, longitude),
            audition_roles(name, young, age_min, age_max, gender, voice_types, range_low, range_high, about, sort_order),
-           show:shows(title),
+           show:shows(title, type),
            organization:organizations(id, name, town, home:locations!organizations_home_location_id_fkey(latitude, longitude)),
            poster:media!productions_poster_fk(thumb_key))`,
       )
@@ -89,6 +89,7 @@ async function Finder({ searchParams }: Pick<PageProps<"/auditions">, "searchPar
     fits: string[];
     miles: number | null;
     following: boolean;
+    full: boolean;
   };
   const byProduction = new Map<string, Entry>();
   for (const a of data ?? []) {
@@ -108,9 +109,11 @@ async function Finder({ searchParams }: Pick<PageProps<"/auditions">, "searchPar
       fits: me ? fittingRoles(roles, me, p.audition_all_genders).map((i) => roles[i].name) : [],
       miles: home && where ? milesBetween(home, where) : null,
       following: !!p.organization && followed.has(p.organization.id),
+      full: isFullBreakdown(roles, showSings(p.show.type)),
     });
   }
-  const rows = [...byProduction.values()];
+  // Full Breakdowns first, then soonest first (the order they arrived in)
+  const rows = [...byProduction.values()].sort((a, b) => Number(b.full) - Number(a.full));
   const near = (r: Entry) => !home || (r.miles !== null && r.miles <= (me?.radius_miles ?? 25));
   const hasBreakdown = (r: Entry) => r.roles.some((x) => x.age_min != null || x.age_max != null || x.gender || x.voice_types.length);
 

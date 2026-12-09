@@ -2441,6 +2441,10 @@ export type Database = {
         Args: { p_production: string }
         Returns: Record<string, unknown>
       }
+      audition_stats: {
+        Args: { p_production: string }
+        Returns: Record<string, unknown>
+      }
       bulk_import_add: {
         Args: {
           p_id: string
@@ -2553,6 +2557,7 @@ export type Database = {
           slug: string
         }[]
       }
+      full_breakdown: { Args: { p_production: string }; Returns: boolean }
       has_role: {
         Args: { min_role: Database["public"]["Enums"]["user_role"] }
         Returns: boolean
@@ -2882,6 +2887,16 @@ export type Database = {
         Args: { p_approve: boolean; p_media_id: string; p_note?: string }
         Returns: undefined
       }
+      role_complete: {
+        Args: {
+          p_sings: boolean
+          r: Omit<
+            Database["public"]["Tables"]["audition_roles"]["Row"],
+            Database["public"]["Tables"]["audition_roles"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       role_fits: {
         Args: {
           a: Omit<
@@ -2918,6 +2933,10 @@ export type Database = {
       season_year: { Args: { p_season: string }; Returns: number }
       seen_count: { Args: { p_person_id: string }; Returns: number }
       send_audition_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      send_breakdown_reminders: {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }

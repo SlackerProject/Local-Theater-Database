@@ -295,6 +295,8 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
   }));
   const auditionRoles = [...(p.audition_roles ?? [])].sort((a, b) => a.sort_order - b.sort_order) as StoredRole[];
   const showAuditions = precast || auditionRows.some((a) => !a.past);
+  // Views, saves and nearby actors who fit (each empty when under 3)
+  const { data: auditionStats } = showAuditions ? await supabase.rpc("audition_stats", { p_production: p.id }).maybeSingle() : { data: null };
   // Before anyone's cast, the show's roles stand in for the cast list
   const { data: roleRows } = cast.length
     ? { data: [] }
@@ -454,6 +456,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
               allGenders={p.audition_all_genders}
               showId={p.show.id}
               showType={p.show.type}
+              stats={auditionStats}
             />
           )}
           <section className="flex flex-col gap-3.5">

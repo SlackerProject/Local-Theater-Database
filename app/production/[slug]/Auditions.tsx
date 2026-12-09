@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { setAuditionFollow, submitAuditions } from "@/app/follow-actions";
 import { AuditionFields, type LocationOption } from "@/components/AuditionFields";
 import { emptySession, type AuditionDetails, type AuditionLink, type AuditionSession } from "@/lib/auditions";
-import { fromStored, isComplete, roleSummary, showSings, type StoredRole } from "@/lib/auditionRoles";
+import { fromStored, isComplete, isFullBreakdown, roleSummary, showSings, type StoredRole } from "@/lib/auditionRoles";
 
 export type AuditionRow = {
   id: string;
@@ -39,6 +39,7 @@ export function Auditions({
   showId,
   showType,
   fits = [],
+  stats,
 }: {
   productionId: string;
   path: string;
@@ -59,6 +60,7 @@ export function Auditions({
   showType: string;
   // Indexes of the roles that fit the member's audition profile
   fits?: number[];
+  stats?: { views: number | null; saves: number | null; fits: number | null } | null;
 }) {
   const [following, setFollowing] = useState(initiallyFollowing);
   const [editing, setEditing] = useState(false);
@@ -67,6 +69,21 @@ export function Auditions({
   const [pending, start] = useTransition();
   const signInHref = `/signin?next=${encodeURIComponent(path)}`;
   const upcoming = sessions.filter((s) => !s.past);
+  const sings = showSings(showType);
+  const full = isFullBreakdown(roles, sings);
+  const incomplete = roles.filter((r) => !isComplete(fromStored(r), sings)).length;
+  // What would make these details complete, for members who can add them
+  const missing = [
+    !upcoming.length && "Audition dates",
+    !roles.length && "The roles",
+    incomplete > 0 && `Details for ${incomplete} ${incomplete === 1 ? "role" : "roles"}`,
+    !links.length && "A sign-up link",
+  ].filter((x): x is string => !!x);
+  const numbers = [
+    stats?.views && `${stats.views.toLocaleString()} views in the last 30 days`,
+    stats?.saves && `${stats.saves} saved`,
+    stats?.fits && `${stats.fits} nearby actors fit these roles`,
+  ].filter(Boolean);
 
   function toggleFollow() {
     const next = !following;
@@ -82,11 +99,15 @@ export function Auditions({
   }
 
   return (
-    <section className="flex flex-col gap-3">
+    <section id="auditions" className="flex scroll-mt-24 flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="heading">Auditions</h2>
-        {precast && <span className="tag">Casting soon</span>}
+        <span className="flex flex-wrap gap-2">
+          {full && <span className="tag">Full Breakdown</span>}
+          {precast && <span className="tag">Casting soon</span>}
+        </span>
       </div>
+      {numbers.length > 0 && <p className="-mt-1.5 m-0 text-[15px] text-muted">{numbers.join(" · ")}</p>}
 
       {sessions.length ? (
         <ul className="m-0 flex list-none flex-col border-t border-rule p-0">
@@ -156,6 +177,17 @@ export function Auditions({
               Sign in to add audition details
             </Link>
           )}
+        </div>
+      )}
+      {signedIn && !editing && missing.length > 0 && (precast || upcoming.length > 0) && (
+        <div className="callout flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <span className="flex flex-col gap-0.5">
+            <strong>What’s Missing</strong>
+            <span className="text-[15px]">{missing.join(" · ")}</span>
+          </span>
+          <button type="button" onClick={() => setEditing(true)} className="btn-secondary min-h-11">
+            Add Details
+          </button>
         </div>
       )}
       {following && !editing && (

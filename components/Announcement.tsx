@@ -46,6 +46,14 @@ export function AnnouncementText({ a }: { a: A }) {
       </span>
     );
   }
+  if (a.kind === "audition_details_missing") {
+    return (
+      <span>
+        Your auditions for {show} are missing role details. Add them so actors who fit can find you, and earn 5
+        points for a Full Breakdown.
+      </span>
+    );
+  }
   if (a.kind === "audition_reminder") {
     return (
       <span>
@@ -152,12 +160,15 @@ export function AnnouncementActions({
     );
   }
 
-  if (kind === "auditions_announced" || kind === "audition_match" || kind === "audition_reminder") {
+  if (kind === "auditions_announced" || kind === "audition_match" || kind === "audition_reminder" || kind === "audition_details_missing") {
     return (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {remindButton}
-        <Link href={productionHref} className="text-[15px] font-semibold">
-          {kind === "audition_match" ? "See the roles" : kind === "audition_reminder" ? "See the details" : "See the dates"}
+        <Link
+          href={kind === "audition_details_missing" ? `${productionHref}#auditions` : productionHref}
+          className={kind === "audition_details_missing" ? "btn-primary min-h-11 px-4 text-[15px]" : "text-[15px] font-semibold"}
+        >
+          {kind === "audition_details_missing" ? "Add Details" : kind === "audition_match" ? "See the roles" : kind === "audition_reminder" ? "See the details" : "See the dates"}
         </Link>
         <button type="button" disabled={pending} onClick={() => run(() => dismissNotification(id), "dismissed")} className="btn-text text-[15px]">
           Dismiss

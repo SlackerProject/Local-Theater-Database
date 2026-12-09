@@ -27,12 +27,13 @@ export type AuditionRow = {
   fits: string[];
   miles: number | null;
   following: boolean;
+  full: boolean;
 };
 
 export function AuditionList({ rows, signedIn, path, showMiles }: { rows: AuditionRow[]; signedIn: boolean; path: string; showMiles: boolean }) {
   return (
     <ol className="m-0 list-none border-t border-rule p-0">
-      {rows.map(({ next: a, count, fits, miles, following }) => {
+      {rows.map(({ next: a, count, fits, miles, following, full }) => {
         const p = a.production;
         const title = p.title_override ?? p.show!.title;
         const sw = posterFrame(showColors(p));
@@ -45,9 +46,12 @@ export function AuditionList({ rows, signedIn, path, showMiles }: { rows: Auditi
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               {/* The title's link covers the whole row */}
-              <Link href={`/production/${p.slug}`} className="link-quiet font-bold after:absolute after:inset-0">
-                {title} ({p.year})
-              </Link>
+              <span className="flex flex-wrap items-center gap-x-2">
+                <Link href={`/production/${p.slug}`} className="link-quiet font-bold after:absolute after:inset-0">
+                  {title} ({p.year})
+                </Link>
+                {full && <span className="tag">Full Breakdown</span>}
+              </span>
               {p.organization && (
                 <span className="text-sm text-muted">
                   {[p.organization.name, p.organization.town].filter(Boolean).join(", ")}

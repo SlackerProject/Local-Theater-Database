@@ -503,6 +503,7 @@ async function Company({
                   <span className="self-start">
                     <RemindMe
                       productionId={p.id}
+                      productionHref={`/production/${p.slug}`}
                       path={path}
                       signedIn={!!user}
                       following={reminded.has(p.id)}
@@ -678,9 +679,16 @@ async function Company({
           </section>
 
           {/* Upcoming, each with Want to see and Tickets */}
-          {upcoming.length > 0 && (
-            <section className="flex flex-col gap-3">
-              <h2 className="heading border-b border-rule pb-2">Upcoming</h2>
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-rule pb-2">
+              <h2 className="heading">Upcoming</h2>
+              <Link href={`/add?company=${org.id}`} className="btn-text min-h-11 text-[15px] font-semibold">
+                + Add a Production
+              </Link>
+            </div>
+            {upcoming.length === 0 ? (
+              <p className="m-0 text-muted">No upcoming shows listed yet.</p>
+            ) : (
               <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
                 {upcoming.map((p) => {
                   const nowOn = !!p.opening_date && p.opening_date <= today;
@@ -744,8 +752,8 @@ async function Company({
                   );
                 })}
               </ul>
-            </section>
-          )}
+            )}
+          </section>
         </div>
 
         {aside}

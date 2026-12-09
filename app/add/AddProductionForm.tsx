@@ -172,11 +172,13 @@ export function AddProductionForm({
   defaultYear,
   venues = [],
   addingTo = false,
+  fresh = false,
 }: {
   initial: FormState | null;
   defaultYear: string;
   venues?: VenueOption[]; // listed venues, for performances somewhere else
   addingTo?: boolean; // opened from a production page's "Add cast, crew, dates or a poster"
+  fresh?: boolean; // opened from a company page's "+ Add a Production" (a saved draft is kept)
 }) {
   // One row per role (older drafts held several in one Role box)
   const [state, setState] = useState<FormState>(() => {
@@ -189,7 +191,7 @@ export function AddProductionForm({
   const [notice, setNotice] = useState<string | null>(
     initial?.resubmissionOf
       ? "Here’s what needs fixing. Make your changes, then submit for review again."
-      : initial && !addingTo
+      : initial && !addingTo && !fresh
         ? "Picked up where you left off from your saved draft."
         : null,
   );
@@ -323,7 +325,8 @@ export function AddProductionForm({
     setProblems(found);
     if (found.length) return;
     startTransition(async () => {
-      const result = await submitProduction(state);
+      // Started from a link: a draft saved earlier is for something else, so keep it
+      const result = await submitProduction(state, addingTo || fresh);
       if (result.ok) {
         setSubmitted(result.submissionId ?? "");
         window.scrollTo({ top: 0 });

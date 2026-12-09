@@ -155,7 +155,7 @@ export function AnnouncementActions({
       onClick={() => run(remind, "reminded")}
       className={`${kind === "auditions_announced" || kind === "audition_match" ? "btn-primary" : "btn-secondary"} min-h-11 px-4 text-[15px]`}
     >
-      I’m Auditioning
+      Track This Audition
     </button>
   );
 

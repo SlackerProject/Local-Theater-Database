@@ -211,7 +211,7 @@ async function Finder({ searchParams }: Pick<PageProps<"/auditions">, "searchPar
         (mine.length ? (
           <AuditionList rows={mine} {...listProps} />
         ) : (
-          <p className="m-0 text-muted">When you press “I’m Auditioning” on a production, it will appear here with the roles you pick.</p>
+          <p className="m-0 text-muted">When you press “Track This Audition” on a production, it will appear here with the roles you pick.</p>
         ))}
 
       {view === "all" &&

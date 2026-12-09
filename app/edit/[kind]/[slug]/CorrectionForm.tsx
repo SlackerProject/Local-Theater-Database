@@ -216,7 +216,7 @@ export function CorrectionForm({
   if (result) {
     return (
       <div role="status" className="callout flex flex-col gap-3">
-        <strong className="text-lg">{result === "published" ? "Changes saved." : "Thanks! Your correction was sent."}</strong>
+        <strong className="text-lg">{result === "published" ? "Changes saved." : "Thanks! Your changes were sent."}</strong>
         <span>
           {result === "published"
             ? "They’re live on the page now."
@@ -343,7 +343,7 @@ export function CorrectionForm({
         )}
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" disabled={pending} onClick={submit} className="btn-primary min-h-11">
-            {pending ? "Sending…" : isModerator ? "Save changes" : "Submit correction"}
+            {pending ? "Sending…" : isModerator ? "Save Changes" : "Submit Changes"}
           </button>
           <Link href={pagePath} className="font-semibold">
             Cancel

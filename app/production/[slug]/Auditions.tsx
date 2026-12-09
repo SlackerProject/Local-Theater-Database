@@ -183,7 +183,7 @@ export function Auditions({
           {(precast || upcoming.length > 0) &&
             (!signedIn ? (
               <Link href={signInHref} className="btn-primary">
-                I’m Auditioning
+                Track This Audition
               </Link>
             ) : (
               <button
@@ -198,7 +198,7 @@ export function Auditions({
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
                   </svg>
                 )}
-                I’m Auditioning
+                {following ? "Tracking" : "Track This Audition"}
               </button>
             ))}
           {signedIn ? (

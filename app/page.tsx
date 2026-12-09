@@ -240,7 +240,7 @@ async function NextAudition({ userId }: { userId: string }) {
       <section className="flex flex-col gap-3">
         <h2 className="heading">My Next Audition</h2>
         <p className="m-0 max-w-[620px] text-muted">
-          No auditions saved yet. Find a production that’s casting and press “I’m Auditioning”. The next session will
+          No auditions saved yet. Find a production that’s casting and press “Track This Audition”. The next session will
           show up here and on your calendar.
         </p>
         <Link href="/auditions" className="btn-primary self-start">

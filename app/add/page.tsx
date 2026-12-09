@@ -36,10 +36,13 @@ export default function AddProductionPage({ searchParams }: PageProps<"/add">) {
 }
 
 async function FormForSignedInMember({ searchParams }: Pick<PageProps<"/add">, "searchParams">) {
-  const { to } = await searchParams;
-  const addTo = typeof to === "string" && /^[0-9a-f-]{36}$/i.test(to) ? to : null;
+  const { to, company } = await searchParams;
+  const isId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+  const addTo = isId(to) ? to : null;
+  const forCompany = !addTo && isId(company) ? company : null;
   const user = await getCurrentUser();
-  if (!user) redirect(`/signin?next=${encodeURIComponent(addTo ? `/add?to=${addTo}` : "/add")}`);
+  if (!user)
+    redirect(`/signin?next=${encodeURIComponent(addTo ? `/add?to=${addTo}` : forCompany ? `/add?company=${forCompany}` : "/add")}`);
 
   const supabase = await createClient();
   // For performances at a different venue (touring shows)
@@ -64,6 +67,59 @@ async function FormForSignedInMember({ searchParams }: Pick<PageProps<"/add">, "
       };
       initial.credits = [emptyCredit("crew", "c0"), emptyCredit("cast", "c1")];
       return <AddProductionForm initial={initial} defaultYear={defaultYear} venues={venues} addingTo />;
+    }
+  }
+
+  // "+ Add a Production" on a company page: the company and its primary
+  // venue (else the venue it uses most) are already picked
+  if (forCompany) {
+    const { data: org } = await supabase
+      .from("organizations")
+      .select("id, slug, name, town, state, home:locations!organizations_home_location_id_fkey(id, slug, name, street_address, town, state)")
+      .eq("id", forCompany)
+      .maybeSingle();
+    // A saved draft for this same company carries on where it left off
+    const { data: draft } = await supabase.from("submission_drafts").select("data").eq("user_id", user.id).maybeSingle();
+    const saved = draft && looksLikeFormState(draft.data) ? draft.data : null;
+    if (org && saved?.organization?.choice.kind === "existing" && saved.organization.choice.match.id === org.id)
+      return <AddProductionForm initial={saved} defaultYear={defaultYear} venues={venues} />;
+    if (org) {
+      let venue = org.home;
+      if (!venue) {
+        const { data: used } = await supabase
+          .from("productions")
+          .select("location:locations(id, slug, name, street_address, town, state)")
+          .eq("organization_id", org.id)
+          .not("location_id", "is", null);
+        const tally = new Map<string, { n: number; loc: NonNullable<NonNullable<typeof used>[number]["location"]> }>();
+        for (const r of used ?? []) {
+          if (!r.location) continue;
+          const t = tally.get(r.location.id) ?? { n: 0, loc: r.location };
+          t.n++;
+          tally.set(r.location.id, t);
+        }
+        venue = [...tally.values()].sort((a, b) => b.n - a.n)[0]?.loc ?? null;
+      }
+      const initial = emptyFormState(defaultYear);
+      initial.organization = {
+        query: org.name,
+        choice: { kind: "existing", match: { id: org.id, slug: org.slug, label: org.name, detail: [org.town, org.state].filter(Boolean).join(", ") } },
+        town: "",
+        website: "",
+        editing: false,
+      };
+      if (venue)
+        initial.location = {
+          query: venue.name,
+          choice: {
+            kind: "existing",
+            match: { id: venue.id, slug: venue.slug, label: venue.name, detail: [venue.street_address, venue.town, venue.state].filter(Boolean).join(", ") },
+          },
+          address: "",
+          town: "",
+          editing: false,
+        };
+      return <AddProductionForm initial={initial} defaultYear={defaultYear} venues={venues} fresh />;
     }
   }
 

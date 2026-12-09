@@ -14,7 +14,7 @@ async function signedInClient() {
   return { supabase, userId: data.user?.id ?? null };
 }
 
-export async function submitProduction(state: FormState): Promise<ActionResult> {
+export async function submitProduction(state: FormState, keepDraft = false): Promise<ActionResult> {
   if (!looksLikeFormState(state) || JSON.stringify(state).length > MAX_BYTES) {
     return { ok: false, problems: ["Something went wrong reading the form. Please reload and try again."] };
   }
@@ -36,7 +36,7 @@ export async function submitProduction(state: FormState): Promise<ActionResult> 
     .single();
   if (error) return { ok: false, problems: [`We couldn’t save your submission: ${error.message}`] };
 
-  await supabase.from("submission_drafts").delete().eq("user_id", userId);
+  if (!keepDraft) await supabase.from("submission_drafts").delete().eq("user_id", userId);
   return { ok: true, submissionId: data.id };
 }
 

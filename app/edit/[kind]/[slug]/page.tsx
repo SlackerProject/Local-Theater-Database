@@ -189,13 +189,13 @@ async function Edit({
         <p className="m-0 max-w-[760px] text-[15px]">
           {isModerator ? (
             <>
-              Make your changes, then click <strong>Save changes</strong>. As a
+              Make your changes, then click <strong>Save Changes</strong>. As a
               moderator, your changes go live right away.
             </>
           ) : (
             <>
-              Make your changes, then click <strong>Submit correction</strong>.
-              A moderator reviews every correction before it goes live. Use the{" "}
+              Make your changes, then click <strong>Submit Changes</strong>.
+              A moderator reviews every change before it goes live. Use the{" "}
               <strong>Notes to moderator</strong> box to say where the
               information comes from (a program, the company’s website, a cast
               list).
@@ -239,7 +239,7 @@ async function Edit({
                   ? "Wrong or out-of-date poster? Upload the right one. A moderator approves it, then it replaces this one."
                   : "Add the production’s poster. A moderator approves it, then it appears on the page."}{" "}
                 This is separate from{" "}
-                <strong className="text-ink">Submit correction</strong> below.
+                <strong className="text-ink">Submit Changes</strong> below.
               </p>
               <PosterUploader
                 productionId={record.id}

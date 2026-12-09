@@ -55,32 +55,52 @@ export function WantToSee({
   );
 }
 
-// "Remind me" about a production's auditions
-export function RemindMe({ productionId, path, signedIn, following }: { productionId: string; path: string; signedIn: boolean; following: boolean }) {
+// "I'm Auditioning" for a production's auditions; once on, the next step
+// (signing up with the company) is one tap away
+export function RemindMe({
+  productionId,
+  productionHref,
+  path,
+  signedIn,
+  following,
+}: {
+  productionId: string;
+  productionHref: string;
+  path: string;
+  signedIn: boolean;
+  following: boolean;
+}) {
   const [on, setOn] = useState(following);
   const [pending, start] = useTransition();
   if (!signedIn)
     return (
       <Link href={`/signin?next=${encodeURIComponent(path)}`} className="btn-text text-sm">
-        Remind me
+        Track This Audition
       </Link>
     );
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      disabled={pending}
-      onClick={() => {
-        const next = !on;
-        setOn(next);
-        start(async () => {
-          const r = await setAuditionFollow(productionId, next, path);
-          if (!r.ok) setOn(!next);
-        });
-      }}
-      className="btn-text text-sm"
-    >
-      {on ? "✓ Reminding you" : "Remind me"}
-    </button>
+    <span className="flex flex-wrap items-baseline gap-x-3">
+      <button
+        type="button"
+        aria-pressed={on}
+        disabled={pending}
+        onClick={() => {
+          const next = !on;
+          setOn(next);
+          start(async () => {
+            const r = await setAuditionFollow(productionId, next, path);
+            if (!r.ok) setOn(!next);
+          });
+        }}
+        className="btn-text text-sm"
+      >
+        {on ? "✓ Tracking" : "Track This Audition"}
+      </button>
+      {on && (
+        <Link href={`${productionHref}#auditions`} className="text-sm font-semibold">
+          Next step: sign up ›
+        </Link>
+      )}
+    </span>
   );
 }

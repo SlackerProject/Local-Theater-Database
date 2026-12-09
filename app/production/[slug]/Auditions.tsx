@@ -37,6 +37,7 @@ export function Auditions({
   roles,
   allGenders,
   showId,
+  fits = [],
 }: {
   productionId: string;
   path: string;
@@ -54,6 +55,8 @@ export function Auditions({
   roles: StoredRole[];
   allGenders: boolean;
   showId: string;
+  // Indexes of the roles that fit the member's audition profile
+  fits?: number[];
 }) {
   const [following, setFollowing] = useState(initiallyFollowing);
   const [editing, setEditing] = useState(false);
@@ -117,7 +120,7 @@ export function Auditions({
         </div>
       )}
 
-      {(roles.length > 0 || allGenders) && !editing && <RolesList roles={roles} allGenders={allGenders} />}
+      {(roles.length > 0 || allGenders) && !editing && <RolesList roles={roles} allGenders={allGenders} fits={fits} />}
 
       {!editing && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -300,7 +303,7 @@ function AuditionForm({
 }
 
 // The roles being cast, as visitors see them
-function RolesList({ roles, allGenders }: { roles: StoredRole[]; allGenders: boolean }) {
+function RolesList({ roles, allGenders, fits }: { roles: StoredRole[]; allGenders: boolean; fits: number[] }) {
   return (
     <div className="flex flex-col gap-2 pt-1">
       {roles.length > 0 && (
@@ -314,6 +317,7 @@ function RolesList({ roles, allGenders }: { roles: StoredRole[]; allGenders: boo
                   <span className="flex flex-wrap items-center gap-x-2 font-bold">
                     {r.name}
                     {r.young && <span className="tag">Young performer</span>}
+                    {fits.includes(i) && <span className="tag">Fits you</span>}
                   </span>
                   {summary && <span className="text-[15px]">{summary}</span>}
                   {r.about && <span className="text-[15px] text-muted">{r.about}</span>}

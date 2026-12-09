@@ -12,6 +12,8 @@ import { PosterTile } from "@/components/PosterTile";
 import { PhotoGallery } from "@/components/PhotoGallery";
 import { PhotoUploader, PosterUploader } from "@/components/uploads/UploadPanels";
 import { getCurrentUser, hasRole } from "@/lib/auth";
+import { fittingRoles, type MatchProfile } from "@/lib/matching";
+import type { StoredRole } from "@/lib/auditionRoles";
 import { PHOTO_LIMIT, mediaUrl } from "@/lib/media";
 import { currentTime, googleCalendarUrl, localDate, localDay, localHHMM, localTime, TIME_ZONE } from "@/lib/calendar";
 import { Auditions, type AuditionRow } from "./Auditions";
@@ -175,7 +177,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
   ]);
   const { data: awardRows } = await supabase.from("award_entries").select(AWARD_SELECT).eq("production_id", p.id);
   const awards = sortAwards((awardRows ?? []) as unknown as AwardRow[]);
-  const [{ data: watch }, { data: auditionFollow }, { data: myAuditionProposal }] = user
+  const [{ data: watch }, { data: auditionFollow }, { data: myAuditionProposal }, { data: actingProfile }] = user
     ? await Promise.all([
         supabase.from("watch_list").select("status, performance_id").eq("user_id", user.id).eq("production_id", p.id).maybeSingle(),
         supabase.from("audition_follows").select("production_id").eq("user_id", user.id).eq("production_id", p.id).maybeSingle(),
@@ -188,8 +190,13 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
           .eq("status", "pending")
           .limit(1)
           .maybeSingle(),
+        supabase
+          .from("acting_profiles")
+          .select("age_min, age_max, plays, voice_types, latitude, longitude, radius_miles")
+          .eq("user_id", user.id)
+          .maybeSingle(),
       ])
-    : [{ data: null }, { data: null }, { data: null }];
+    : [{ data: null }, { data: null }, { data: null }, { data: null }];
   const approvedPhotos = (photoRows ?? []).filter((m) => m.status === "approved");
   const myPending = (photoRows ?? []).filter((m) => m.status === "pending" && m.uploaded_by === user?.id).length;
   // Others' pending photos aren't visible here, so this can overcount the room left; the database has the final say
@@ -286,6 +293,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
     place: a.place,
     past: new Date(a.starts_at).getTime() < now,
   }));
+  const auditionRoles = [...(p.audition_roles ?? [])].sort((a, b) => a.sort_order - b.sort_order) as StoredRole[];
   const showAuditions = precast || auditionRows.some((a) => !a.past);
   // Before anyone's cast, the show's roles stand in for the cast list
   const { data: roleRows } = cast.length
@@ -441,7 +449,8 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
               following={!!auditionFollow}
               pendingMine={!!myAuditionProposal}
               canPublish={hasRole(user, "trusted")}
-              roles={[...(p.audition_roles ?? [])].sort((a, b) => a.sort_order - b.sort_order)}
+              roles={auditionRoles}
+              fits={actingProfile ? fittingRoles(auditionRoles, actingProfile as MatchProfile, p.audition_all_genders) : []}
               allGenders={p.audition_all_genders}
               showId={p.show.id}
             />

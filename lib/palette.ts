@@ -204,12 +204,23 @@ export const NO_POSTER: ShowColors = {
   hasPalette: false,
 };
 
-// A show's swatch everywhere outside its own page: ground with its edge
-// (no poster: the site's soft gray with the #949494 edge)
+// Black, white or gray: too little color to tell shows apart by
+function isNeutral(hex: string) {
+  const [r, g, b] = parseHex(hex);
+  return Math.max(r, g, b) - Math.min(r, g, b) < 40;
+}
+
+// A show's swatch everywhere outside its own page (no poster: the site's
+// soft gray with the #949494 edge). Usually the poster's ground with its
+// edge; when the ground is black, white or gray, the poster's vivid accent
+// instead, so each show keeps a color of its own.
 export function swatch(c: ShowColors) {
-  return c.hasPalette
-    ? { background: c.ground, borderColor: c.edge, ink: c.ink }
-    : { background: "#F5F5F4", borderColor: NO_POSTER.edge, ink: SITE_INK };
+  if (!c.hasPalette) return { background: "#F5F5F4", borderColor: NO_POSTER.edge, ink: SITE_INK };
+  if (isNeutral(c.ground) && !isNeutral(c.accent)) {
+    const ink = contrast(SITE_INK, c.accent) >= contrast(WHITE, c.accent) ? SITE_INK : WHITE;
+    return { background: c.accent, borderColor: mix(c.accent, "#000000", 0.2), ink };
+  }
+  return { background: c.ground, borderColor: c.edge, ink: c.ink };
 }
 
 export function showColors(row: {

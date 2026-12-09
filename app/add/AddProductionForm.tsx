@@ -411,7 +411,12 @@ export function AddProductionForm({
                 update((s) => ({ ...s, show: { ...s.show, query, choice: { kind: "none" }, editing: true } }))
               }
               onPick={(match) => {
-                update((s) => ({ ...s, show: { ...s.show, query: match.label, choice: { kind: "existing", match } } }));
+                // A different show: its roles replace any listed for the last one
+                update((s) => ({
+                  ...s,
+                  show: { ...s.show, query: match.label, choice: { kind: "existing", match } },
+                  ...(s.auditions && { auditions: { ...s.auditions, roles: [] } }),
+                }));
                 void prefillRoles(match);
               }}
               onAddNew={() => update((s) => ({ ...s, show: { ...s.show, choice: { kind: "new" } } }))}
@@ -808,6 +813,8 @@ export function AddProductionForm({
               onChange={(auditions) => update((s) => ({ ...s, auditions }))}
               locations={venues}
               defaultLocationId={state.location.choice.kind === "existing" ? state.location.choice.match.id : ""}
+              showId={state.show.choice.kind === "existing" ? state.show.choice.match.id : null}
+              autoSeed={false}
             />
           </section>
         )}

@@ -138,8 +138,9 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
   const { data: p } = await supabase
     .from("productions")
     .select(
-      `id, slug, year, title_override, opening_date, closing_date, description, audition_note, audition_links, ticket_url,
+      `id, slug, year, title_override, opening_date, closing_date, description, audition_note, audition_links, audition_all_genders, ticket_url,
        auditions(id, starts_at, ends_at, label, place, location_id, venue:locations(slug, name)),
+       audition_roles(name, young, age_min, age_max, gender, voice_types, range_low, range_high, about, sort_order),
        color_ground, color_ground_2, color_ink, color_soft, color_accent,
        poster:media!productions_poster_fk(thumb_key, storage_key, width, height),
        show:shows(id, slug, title, subtitle, type, authors),
@@ -440,6 +441,9 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
               following={!!auditionFollow}
               pendingMine={!!myAuditionProposal}
               canPublish={hasRole(user, "trusted")}
+              roles={[...(p.audition_roles ?? [])].sort((a, b) => a.sort_order - b.sort_order)}
+              allGenders={p.audition_all_genders}
+              showId={p.show.id}
             />
           )}
           <section className="flex flex-col gap-3.5">

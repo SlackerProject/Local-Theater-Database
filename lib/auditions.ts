@@ -1,11 +1,14 @@
-// Audition details: sessions, a note, and labelled links (Sides, Sign-up…).
+import { cleanRoles, type AuditionRole } from "@/lib/auditionRoles";
+
+// Audition details: sessions, a note, labelled links (Sides, Sign-up…), and
+// the roles being cast (role breakdown) with the all-genders line.
 // Shared by the production page's audition editor and the Add a
 // production form. The database checks them again (clean_audition_links,
 // submit_auditions).
 
 export type AuditionSession = { date: string; start: string; end: string; label: string; locationId: string };
 export type AuditionLink = { label: string; url: string };
-export type AuditionDetails = { sessions: AuditionSession[]; note: string; links: AuditionLink[] };
+export type AuditionDetails = { sessions: AuditionSession[]; note: string; links: AuditionLink[]; roles: AuditionRole[]; allGenders: boolean };
 
 // Suggestions for a session's name; anything else can be typed
 export const SESSION_LABELS = ["Auditions", "Dance audition", "Vocal audition", "Callbacks", "Open call"];
@@ -16,7 +19,7 @@ export const MAX_LINKS = 8;
 const LINK_RE = /^https?:\/\/\S+\.\S+/i;
 
 export const emptySession = (locationId = ""): AuditionSession => ({ date: "", start: "19:00", end: "", label: "", locationId });
-export const emptyAuditionDetails = (): AuditionDetails => ({ sessions: [], note: "", links: [] });
+export const emptyAuditionDetails = (): AuditionDetails => ({ sessions: [], note: "", links: [], roles: [], allGenders: false });
 
 // Checks and tidies audition details. Returns problems (empty = fine) and
 // the cleaned details in the shape the database stores.
@@ -38,6 +41,9 @@ export function cleanAuditionDetails(d: AuditionDetails) {
     if (!LINK_RE.test(l.url)) problems.push(`The link for “${l.label || "an audition link"}” should be a web address starting with https://`);
   }
 
+  const roles = cleanRoles(d.roles ?? []);
+  problems.push(...roles.problems);
+
   const note = d.note.trim().slice(0, 2000);
   return {
     problems: [...new Set(problems)],
@@ -45,7 +51,9 @@ export function cleanAuditionDetails(d: AuditionDetails) {
       sessions: sessions.map((s) => ({ date: s.date, start: s.start, end: s.end, label: s.label.replace(/\s+/g, " ").trim(), location_id: s.locationId })),
       note,
       links,
+      roles: roles.clean,
+      all_genders: !!d.allGenders,
     },
-    empty: !sessions.length && !note && !links.length,
+    empty: !sessions.length && !note && !links.length && !roles.clean.length,
   };
 }

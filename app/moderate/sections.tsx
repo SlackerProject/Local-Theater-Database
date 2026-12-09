@@ -1,3 +1,5 @@
+import { RoleLines } from "@/components/RoleLines";
+import type { StoredRole } from "@/lib/auditionRoles";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { hasRole, type CurrentUser } from "@/lib/auth";
@@ -159,6 +161,8 @@ type AuditionChanges = {
   note?: string;
   url?: string; // older proposals: one sign-up link
   links?: { label: string; url: string }[];
+  roles?: StoredRole[];
+  all_genders?: boolean;
 };
 
 const sessionText = (s: { date: string; start: string; end: string }) => {
@@ -236,6 +240,7 @@ export async function AuditionsSection() {
                 </a>
               </span>
             ))}
+            <RoleLines roles={c.roles} allGenders={c.all_genders} />
             </div>
             <AuditionButtons id={p.id} />
           </article>

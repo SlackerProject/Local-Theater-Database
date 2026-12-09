@@ -124,6 +124,8 @@ export async function submitAuditions(
     p_sessions: clean.sessions,
     p_note: clean.note,
     p_links: clean.links,
+    p_roles: clean.roles,
+    p_all_genders: clean.all_genders,
   });
   if (error) return { ok: false, error: error.message };
   for (const p of [path, "/calendar", "/moderate"]) revalidatePath(p);

@@ -127,6 +127,73 @@ export type Database = {
           },
         ]
       }
+      audition_roles: {
+        Row: {
+          about: string | null
+          age_max: number | null
+          age_min: number | null
+          character_id: string | null
+          created_at: string
+          gender: string | null
+          id: string
+          name: string
+          production_id: string
+          range_high: string | null
+          range_low: string | null
+          sort_order: number
+          voice_types: string[]
+          young: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          about?: string | null
+          age_max?: number | null
+          age_min?: number | null
+          character_id?: string | null
+          created_at?: string
+          gender?: string | null
+          id?: string
+          name: string
+          production_id: string
+          range_high?: string | null
+          range_low?: string | null
+          sort_order?: number
+          voice_types?: string[]
+          young?: boolean
+        }
+        Update: {
+          about?: string | null
+          age_max?: number | null
+          age_min?: number | null
+          character_id?: string | null
+          created_at?: string
+          gender?: string | null
+          id?: string
+          name?: string
+          production_id?: string
+          range_high?: string | null
+          range_low?: string | null
+          sort_order?: number
+          voice_types?: string[]
+          young?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audition_roles_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "show_characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audition_roles_production_id_fkey"
+            columns: ["production_id"]
+            isOneToOne: false
+            referencedRelation: "productions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       auditions: {
         Row: {
           created_at: string
@@ -1818,6 +1885,7 @@ export type Database = {
       }
       productions: {
         Row: {
+          audition_all_genders: boolean
           audition_links: NonNullable<Json>
           audition_note: string | null
           audition_url: string | null
@@ -1848,6 +1916,7 @@ export type Database = {
         }
         ComputedFields: "production_display_title"
         Insert: {
+          audition_all_genders?: boolean
           audition_links?: NonNullable<Json>
           audition_note?: string | null
           audition_url?: string | null
@@ -1876,6 +1945,7 @@ export type Database = {
           year: number
         }
         Update: {
+          audition_all_genders?: boolean
           audition_links?: NonNullable<Json>
           audition_note?: string | null
           audition_url?: string | null
@@ -2407,6 +2477,7 @@ export type Database = {
       }
       claim_state: { Args: { p_person_id: string }; Returns: string }
       clean_audition_links: { Args: { p_links: Json }; Returns: Json }
+      clean_audition_roles: { Args: { p_roles: Json }; Returns: Json }
       convert_to_young_performer: {
         Args: { p_credit_ids: string[] }
         Returns: Json
@@ -2864,10 +2935,12 @@ export type Database = {
       submission_earned_before: { Args: { p_changes: Json }; Returns: boolean }
       submit_auditions: {
         Args: {
+          p_all_genders?: boolean
           p_comment?: string
           p_links: Json
           p_note: string
           p_production_id: string
+          p_roles?: Json
           p_sessions: Json
         }
         Returns: string

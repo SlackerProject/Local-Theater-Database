@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { RoleLines } from "@/components/RoleLines";
 import {
   SHOW_TYPES,
   isAddTo,
@@ -389,6 +390,7 @@ export function ReviewCard({
               </a>
             </span>
           ))}
+          <RoleLines roles={submitted.auditions?.roles} allGenders={submitted.auditions?.all_genders} />
         </section>
       )}
 

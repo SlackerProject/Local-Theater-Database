@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { setAuditionFollow, submitAuditions } from "@/app/follow-actions";
 import { AuditionFields, type LocationOption } from "@/components/AuditionFields";
 import { emptySession, type AuditionDetails, type AuditionLink, type AuditionSession } from "@/lib/auditions";
+import { fromStored, isComplete, roleSummary, type StoredRole } from "@/lib/auditionRoles";
 
 export type AuditionRow = {
   id: string;
@@ -33,6 +34,9 @@ export function Auditions({
   following: initiallyFollowing,
   pendingMine,
   canPublish,
+  roles,
+  allGenders,
+  showId,
 }: {
   productionId: string;
   path: string;
@@ -47,6 +51,9 @@ export function Auditions({
   following: boolean;
   pendingMine: boolean;
   canPublish: boolean;
+  roles: StoredRole[];
+  allGenders: boolean;
+  showId: string;
 }) {
   const [following, setFollowing] = useState(initiallyFollowing);
   const [editing, setEditing] = useState(false);
@@ -110,6 +117,8 @@ export function Auditions({
         </div>
       )}
 
+      {(roles.length > 0 || allGenders) && !editing && <RolesList roles={roles} allGenders={allGenders} />}
+
       {!editing && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {(precast || upcoming.length > 0) &&
@@ -135,7 +144,7 @@ export function Auditions({
             ))}
           {signedIn ? (
             <button type="button" onClick={() => setEditing(true)} className="btn-text">
-              {sessions.length || note || links.length ? "Update audition details" : "Add audition details"}
+              {sessions.length || note || links.length || roles.length ? "Update audition details" : "Add audition details"}
             </button>
           ) : (
             <Link href={signInHref} className="btn-text">
@@ -157,6 +166,10 @@ export function Auditions({
           defaultLocationId={defaultLocationId}
           note={note ?? ""}
           links={links}
+          roles={roles}
+          allGenders={allGenders}
+          showId={showId}
+          productionId={productionId}
           canPublish={canPublish}
           onCancel={() => setEditing(false)}
           onSubmit={(details) =>
@@ -193,6 +206,10 @@ function AuditionForm({
   defaultLocationId,
   note,
   links,
+  roles,
+  allGenders,
+  showId,
+  productionId,
   canPublish,
   onCancel,
   onSubmit,
@@ -202,6 +219,10 @@ function AuditionForm({
   defaultLocationId: string;
   note: string;
   links: AuditionLink[];
+  roles: StoredRole[];
+  allGenders: boolean;
+  showId: string;
+  productionId: string;
   canPublish: boolean;
   onCancel: () => void;
   onSubmit: (details: AuditionDetails) => Promise<string | null>;
@@ -210,11 +231,19 @@ function AuditionForm({
     sessions: initial.length ? initial : [emptySession(defaultLocationId)],
     note,
     links: links.length ? links : [{ label: "", url: "" }],
+    roles: roles.map(fromStored),
+    allGenders,
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // The gentle check before saving: roles still missing details
+  const [checking, setChecking] = useState(false);
+  const [focus, setFocus] = useState(0);
+  const missing = details.roles.filter((r) => !isComplete(r)).length;
 
-  async function save() {
+  async function save(anyway = false) {
+    if (missing && !anyway) return setChecking(true);
+    setChecking(false);
     setBusy(true);
     setError((await onSubmit(details)) ?? "");
     setBusy(false);
@@ -222,9 +251,39 @@ function AuditionForm({
 
   return (
     <div className="flex flex-col gap-5 border-y border-rule py-5">
-      <AuditionFields value={details} onChange={setDetails} locations={locations} defaultLocationId={defaultLocationId} />
+      <AuditionFields
+        value={details}
+        onChange={setDetails}
+        locations={locations}
+        defaultLocationId={defaultLocationId}
+        showId={showId}
+        productionId={productionId}
+        focusIncomplete={focus}
+      />
+      {checking && missing > 0 && (
+        <div role="alert" className="callout flex flex-col gap-3">
+          <strong>
+            {missing} {missing === 1 ? "role has" : "roles have"} no details yet
+          </strong>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setChecking(false);
+                setFocus((n) => n + 1);
+              }}
+              className="btn-primary"
+            >
+              Add Details
+            </button>
+            <button type="button" disabled={busy} onClick={() => save(true)} className="btn-secondary">
+              Save Anyway
+            </button>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy} onClick={save} className="btn-primary">
+        <button type="button" disabled={busy} onClick={() => save()} className="btn-primary">
           {canPublish ? "Publish audition details" : "Send for review"}
         </button>
         <button type="button" disabled={busy} onClick={onCancel} className="btn-secondary">
@@ -236,6 +295,35 @@ function AuditionForm({
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+// The roles being cast, as visitors see them
+function RolesList({ roles, allGenders }: { roles: StoredRole[]; allGenders: boolean }) {
+  return (
+    <div className="flex flex-col gap-2 pt-1">
+      {roles.length > 0 && (
+        <>
+          <h3 className="subheading">Roles</h3>
+          <ul className="m-0 flex max-w-[720px] list-none flex-col border-t border-rule p-0">
+            {roles.map((r, i) => {
+              const summary = roleSummary(r);
+              return (
+                <li key={i} className="flex flex-col gap-0.5 border-b border-rule py-2.5">
+                  <span className="flex flex-wrap items-center gap-x-2 font-bold">
+                    {r.name}
+                    {r.young && <span className="tag">Young performer</span>}
+                  </span>
+                  {summary && <span className="text-[15px]">{summary}</span>}
+                  {r.about && <span className="text-[15px] text-muted">{r.about}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {allGenders && <p className="m-0 font-semibold">Performers of all gender identities are encouraged to audition.</p>}
     </div>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { AuditionRoles } from "@/components/AuditionRoles";
 import { LINK_LABELS, MAX_LINKS, SESSION_LABELS, emptySession, type AuditionDetails, type AuditionSession } from "@/lib/auditions";
 
 export type LocationOption = { id: string; name: string; town?: string | null };
@@ -33,13 +35,28 @@ export function AuditionFields({
   onChange,
   locations,
   defaultLocationId = "",
+  showId,
+  productionId,
+  focusIncomplete,
+  autoSeed = true,
 }: {
   value: AuditionDetails;
   onChange: (next: AuditionDetails) => void;
   locations: LocationOption[];
   defaultLocationId?: string;
+  // The show, to start the roles from its character list
+  showId?: string | null;
+  productionId?: string;
+  focusIncomplete?: number;
+  autoSeed?: boolean;
 }) {
   const set = (patch: Partial<AuditionDetails>) => onChange({ ...value, ...patch });
+  // The roles list may answer after a moment (loading the show's roles), so
+  // it changes the latest details, not the ones from when it started
+  const latest = useRef(value);
+  useEffect(() => {
+    latest.current = value;
+  });
   const setSession = (i: number, patch: Partial<AuditionSession>) =>
     set({ sessions: value.sessions.map((row, j) => (j === i ? { ...row, ...patch } : row)) });
   const setLink = (i: number, patch: Partial<AuditionDetails["links"][number]>) =>
@@ -104,6 +121,16 @@ export function AuditionFields({
           + Add a session
         </button>
       </fieldset>
+
+      <AuditionRoles
+        roles={value.roles}
+        allGenders={value.allGenders}
+        onChange={(patch) => onChange({ ...latest.current, ...patch })}
+        showId={showId}
+        productionId={productionId}
+        focusIncomplete={focusIncomplete}
+        autoSeed={autoSeed}
+      />
 
       <label className="flex flex-col gap-1 text-sm font-semibold">
         Details

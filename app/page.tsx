@@ -238,7 +238,7 @@ async function NextAudition({ userId }: { userId: string }) {
   if (!next) {
     return (
       <section className="flex flex-col gap-3">
-        <h2 className="heading">Your Next Audition</h2>
+        <h2 className="heading">My Next Audition</h2>
         <p className="m-0 max-w-[620px] text-muted">
           No auditions saved yet. Find a production that’s casting and press “Remind me about auditions”. The next session will
           show up here and on your calendar.
@@ -258,7 +258,7 @@ async function NextAudition({ userId }: { userId: string }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="heading">Your Next Audition</h2>
+        <h2 className="heading">My Next Audition</h2>
         <Link href="/auditions" className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold">
           Find more auditions
         </Link>

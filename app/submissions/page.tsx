@@ -8,14 +8,14 @@ import { isEmptyLeftOut, type Bundle, type BundlePerson, type LeftOut } from "@/
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { reopenSubmission } from "./actions";
 
-export const metadata: Metadata = { title: "Your Submissions" };
+export const metadata: Metadata = { title: "My Submissions" };
 
 export default function SubmissionsPage() {
   return (
     <>
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col gap-6 px-4 pb-16 pt-8 md:px-8 md:pt-12">
-        <h1 className="display text-[40px] md:text-[56px]">Your Submissions</h1>
+        <h1 className="display text-[40px] md:text-[56px]">My Submissions</h1>
         <Suspense fallback={<p className="text-muted">Loading…</p>}>
           <Submissions />
         </Suspense>

@@ -51,16 +51,16 @@ function accountGroups(user: NonNullable<User>) {
     {
       title: "You",
       links: [
-        ...(user.pageSlug ? [{ href: `/person/${user.pageSlug}`, label: "Your Public Page" }] : []),
-        { href: "/audition-profile", label: "Your Audition Profile" },
+        ...(user.pageSlug ? [{ href: `/person/${user.pageSlug}`, label: "My Public Page" }] : []),
+        { href: "/audition-profile", label: "My Audition Profile" },
         { href: "/following", label: "Shows & Follows" },
-        { href: `/u/${user.username}`, label: "Your LTD Page" },
-        { href: "/submissions", label: "Your Submissions" },
+        { href: `/u/${user.username}`, label: "My LTD Page" },
+        { href: "/submissions", label: "My Submissions" },
       ],
     },
     {
       title: "Explore",
-      links: [{ href: "/calendar", label: "Your Calendar" }, { href: "/notifications", label: "Your Notifications" }, ...EXPLORE],
+      links: [{ href: "/calendar", label: "My Calendar" }, { href: "/notifications", label: "My Notifications" }, ...EXPLORE],
     },
     ...(user.canModerate
       ? [
@@ -153,7 +153,7 @@ function MapLink({ active }: { active: boolean }) {
 
 function CalendarLink({ active }: { active: boolean }) {
   return (
-    <Link href="/calendar" aria-label="Your calendar" aria-current={active ? "page" : undefined} className={iconLink}>
+    <Link href="/calendar" aria-label="My Calendar" aria-current={active ? "page" : undefined} className={iconLink}>
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
         <path d="M3.5 10h17M8 3v4M16 3v4" />

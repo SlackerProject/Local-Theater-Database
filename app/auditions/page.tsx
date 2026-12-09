@@ -44,7 +44,7 @@ async function AuditionProfileLink() {
   }
   return has ? (
     <Link href="/audition-profile" className="self-start font-semibold">
-      Edit your audition profile
+      Edit My Audition Profile
     </Link>
   ) : (
     <Link href="/audition-profile" className="link-quiet callout flex items-center justify-between gap-4 font-semibold">

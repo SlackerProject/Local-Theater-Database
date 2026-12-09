@@ -83,7 +83,7 @@ async function Following() {
 
       <section className="flex flex-col gap-6">
         <div className="flex flex-col gap-1">
-          <h2 className="heading">Your Shows</h2>
+          <h2 className="heading">My Shows</h2>
           <p className="m-0 text-[15px] text-muted">
             You’ve seen <strong className="text-ink">{seenCount}</strong> {seenCount === 1 ? "production" : "productions"}
             {myPage ? (

@@ -29,7 +29,7 @@ import { AnnouncementActions, AnnouncementText } from "@/components/Announcement
 import { CalendarFilters } from "./CalendarFilters";
 import { PhoneCalendarLinks, SubscribeLink } from "./PhoneCalendar";
 
-export const metadata: Metadata = { title: "Your Calendar" };
+export const metadata: Metadata = { title: "My Calendar" };
 
 export default function CalendarPage({ searchParams }: PageProps<"/calendar">) {
   return (
@@ -350,7 +350,7 @@ async function Calendar({ searchParams }: Pick<PageProps<"/calendar">, "searchPa
         {/* Sidebar */}
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-8">
           <section className="flex flex-col gap-3">
-            <h2 className="subheading">Your Next Show</h2>
+            <h2 className="subheading">My Next Show</h2>
             {next && nextLinks ? (
               <>
                 <Link href={`/production/${next.run.slug}`} className="link-quiet flex items-start gap-3.5">

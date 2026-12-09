@@ -7,7 +7,7 @@ import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { EMPTY_PROFILE, type ActingProfile } from "@/lib/acting";
 import { AuditionProfileForm } from "./AuditionProfileForm";
 
-export const metadata: Metadata = { title: "Your Audition Profile" };
+export const metadata: Metadata = { title: "My Audition Profile" };
 
 export default function AuditionProfilePage() {
   return (
@@ -15,7 +15,7 @@ export default function AuditionProfilePage() {
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-6 px-4 pb-16 pt-8 md:px-8 md:pt-12">
         <div className="flex flex-col gap-2">
-          <h1 className="display text-[40px] md:text-[56px]">Your Audition Profile</h1>
+          <h1 className="display text-[40px] md:text-[56px]">My Audition Profile</h1>
           <p className="m-0 flex items-center gap-1.5 text-muted">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="5" y="11" width="14" height="9.5" rx="2" />

@@ -839,7 +839,7 @@ export function AddProductionForm({
         aria-labelledby="s-summary"
         className="flex min-w-0 flex-[1_1_300px] flex-col gap-4 border-t-2 border-ink pt-4 lg:sticky lg:top-6"
       >
-        <h2 id="s-summary" className="subheading">Your Submission</h2>
+        <h2 id="s-summary" className="subheading">My Submission</h2>
         <p className="m-0 text-[28px] font-extrabold leading-[1.1] tracking-[-0.02em]">{title}</p>
         <dl className="m-0 flex flex-col">
           <SummaryRow term="Show" value={summary.show} />

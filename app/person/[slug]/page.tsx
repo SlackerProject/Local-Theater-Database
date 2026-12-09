@@ -538,7 +538,7 @@ async function Person({ params, searchParams }: Pick<PageProps<"/person/[slug]">
           <aside className="grid min-w-0 grid-cols-1 gap-8 border-t border-rule pt-8 md:grid-cols-3">
             {editing && (
               <section className="flex flex-col gap-3">
-                <h2 className="subheading">Your Headshots</h2>
+                <h2 className="subheading">My Headshots</h2>
                 <HeadshotChooser
                   slug={person.slug}
                   currentId={headshot?.id ?? null}

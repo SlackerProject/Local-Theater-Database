@@ -63,10 +63,10 @@ async function Settings() {
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="heading">Your Account</h2>
+        <h2 className="heading">My Account</h2>
         <p className="m-0">
           Signed in as <strong>{user.displayName}</strong> (@{user.username}).{" "}
-          <Link href={`/u/${user.username}`}>See your LTD page</Link>
+          <Link href={`/u/${user.username}`}>See My LTD Page</Link>
         </p>
       </section>
     </>

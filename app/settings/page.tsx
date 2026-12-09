@@ -51,8 +51,8 @@ async function Settings() {
         <SettingToggle
           setting="profile_public"
           initial={profile?.profile_public ?? true}
-          label="Show my contributions page"
-          hint="Your points, badges and contributions. Turn this off to keep them private; your page on stage stays visible either way."
+          label="Show my LTD page"
+          hint="Your points, badges and contributions. Turn this off to keep them private; your public page stays visible either way."
         />
         <SettingToggle
           setting="show_seen"
@@ -66,7 +66,7 @@ async function Settings() {
         <h2 className="heading">Your Account</h2>
         <p className="m-0">
           Signed in as <strong>{user.displayName}</strong> (@{user.username}).{" "}
-          <Link href={`/u/${user.username}`}>See your contributions</Link>
+          <Link href={`/u/${user.username}`}>See your LTD page</Link>
         </p>
       </section>
     </>

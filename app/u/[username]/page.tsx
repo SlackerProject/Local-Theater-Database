@@ -13,7 +13,7 @@ import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { CollectibleIcon, Medal } from "@/components/badges/Medal";
 import { ShowSeenToggle } from "./ShowSeenToggle";
 
-export const metadata: Metadata = { title: "Contributions" };
+export const metadata: Metadata = { title: "LTD Page" };
 
 export default function ProfilePage({ params }: PageProps<"/u/[username]">) {
   return (
@@ -61,7 +61,7 @@ async function Profile({ params }: Pick<PageProps<"/u/[username]">, "params">) {
     return (
       <section className="flex flex-col gap-2">
         <h1 className="m-0 text-[36px] font-extrabold leading-none tracking-[-0.03em] md:text-[44px]">{profile.display_name}</h1>
-        <p className="m-0 text-muted">These contributions are private.</p>
+        <p className="m-0 text-muted">This LTD page is private.</p>
       </section>
     );
   }

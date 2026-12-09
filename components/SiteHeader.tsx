@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { getCurrentUser, hasRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { badgeMessage, LEVELS } from "@/lib/badges";
-import { HeaderNav } from "./HeaderNav";
+import { BrowseNav, BrowseNavFallback, HeaderNav } from "./HeaderNav";
 import { BadgeMessage } from "./badges/BadgeMessage";
 import { BugReporter } from "./BugReporter";
 import { RegionButton } from "./RegionButton";
@@ -50,9 +50,14 @@ export function SiteHeader({ query, hideSearch = false }: { query?: string; hide
               <RegionButton />
             </span>
           </span>
-          {!hideSearch && <SearchField id="q" defaultValue={query} className="hidden h-12 max-w-[560px] flex-1 xl:flex" />}
+          {!hideSearch && <SearchField id="q" defaultValue={query} className="hidden h-12 max-w-[640px] flex-1 xl:flex" />}
           <Suspense fallback={<div className="ml-auto h-11 w-11" />}>
             <UserNav />
+          </Suspense>
+        </div>
+        <div className="-mb-3 mt-1.5 hidden xl:block">
+          <Suspense fallback={<BrowseNavFallback />}>
+            <BrowseNav />
           </Suspense>
         </div>
         <div className="mt-2.5 flex items-center gap-2 xl:hidden">

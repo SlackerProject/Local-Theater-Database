@@ -21,7 +21,7 @@ export default function AuditionsPage() {
       <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col gap-8 px-4 pb-16 pt-8 md:px-8 md:pt-12">
         <h1 className="display text-[40px] md:text-[56px]">Auditions</h1>
         <Suspense fallback={null}>
-          <ActingProfileLink />
+          <AuditionProfileLink />
         </Suspense>
         <Suspense fallback={<p className="text-muted">Loading…</p>}>
           <List />
@@ -33,7 +33,7 @@ export default function AuditionsPage() {
 }
 
 // Where actors set up (or edit) what they can be cast as
-async function ActingProfileLink() {
+async function AuditionProfileLink() {
   await connection();
   const user = await getCurrentUser();
   let has = false;
@@ -43,12 +43,12 @@ async function ActingProfileLink() {
     has = !!data;
   }
   return has ? (
-    <Link href="/acting-profile" className="self-start font-semibold">
-      Edit your acting profile
+    <Link href="/audition-profile" className="self-start font-semibold">
+      Edit your audition profile
     </Link>
   ) : (
-    <Link href="/acting-profile" className="link-quiet callout flex items-center justify-between gap-4 font-semibold">
-      <span>Set up your acting profile to see auditions that fit you.</span>
+    <Link href="/audition-profile" className="link-quiet callout flex items-center justify-between gap-4 font-semibold">
+      <span>Set up your audition profile to see auditions that fit you.</span>
       <span aria-hidden="true">→</span>
     </Link>
   );

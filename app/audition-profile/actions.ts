@@ -6,7 +6,7 @@ import { NO_SINGING, PLAYS, VOICE_TYPES, profileProblems, type ActingProfile, ty
 
 type Result = { ok: true } | { ok: false; error: string };
 
-// Save the member's own acting profile (the database only lets them touch
+// Save the member's own audition profile (the database only lets them touch
 // their own row). The ZIP code's spot is looked up in the browser and
 // rounded there, so only the rounded spot arrives here.
 export async function saveActingProfile(input: ActingProfile): Promise<Result> {
@@ -37,7 +37,7 @@ export async function saveActingProfile(input: ActingProfile): Promise<Result> {
 
   const { error } = await supabase.from("acting_profiles").upsert({ user_id: data.user.id, ...row });
   if (error) return { ok: false, error: "That didn’t save. Please try again." };
-  revalidatePath("/acting-profile");
+  revalidatePath("/audition-profile");
   revalidatePath("/auditions");
   return { ok: true };
 }
@@ -48,7 +48,7 @@ export async function deleteActingProfile(): Promise<Result> {
   if (!data.user) return { ok: false, error: "Please sign in again." };
   const { error } = await supabase.from("acting_profiles").delete().eq("user_id", data.user.id);
   if (error) return { ok: false, error: "That didn’t work. Please try again." };
-  revalidatePath("/acting-profile");
+  revalidatePath("/audition-profile");
   revalidatePath("/auditions");
   return { ok: true };
 }

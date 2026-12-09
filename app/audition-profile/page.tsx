@@ -5,17 +5,17 @@ import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { EMPTY_PROFILE, type ActingProfile } from "@/lib/acting";
-import { ActingProfileForm } from "./ActingProfileForm";
+import { AuditionProfileForm } from "./AuditionProfileForm";
 
-export const metadata: Metadata = { title: "Your Acting Profile" };
+export const metadata: Metadata = { title: "Your Audition Profile" };
 
-export default function ActingProfilePage() {
+export default function AuditionProfilePage() {
   return (
     <>
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-6 px-4 pb-16 pt-8 md:px-8 md:pt-12">
         <div className="flex flex-col gap-2">
-          <h1 className="display text-[40px] md:text-[56px]">Your Acting Profile</h1>
+          <h1 className="display text-[40px] md:text-[56px]">Your Audition Profile</h1>
           <p className="m-0 flex items-center gap-1.5 text-muted">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="5" y="11" width="14" height="9.5" rx="2" />
@@ -35,12 +35,12 @@ export default function ActingProfilePage() {
 
 async function Profile() {
   const user = await getCurrentUser();
-  if (!user) redirect("/signin?next=/acting-profile");
+  if (!user) redirect("/signin?next=/audition-profile");
   const supabase = await createClient();
   const { data } = await supabase
     .from("acting_profiles")
     .select("age_min, age_max, plays, voice_types, range_low, range_high, postal_code, latitude, longitude, radius_miles")
     .eq("user_id", user.id)
     .maybeSingle();
-  return <ActingProfileForm initial={(data as ActingProfile | null) ?? EMPTY_PROFILE} exists={!!data} />;
+  return <AuditionProfileForm initial={(data as ActingProfile | null) ?? EMPTY_PROFILE} exists={!!data} />;
 }

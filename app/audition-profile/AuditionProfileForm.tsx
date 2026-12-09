@@ -34,10 +34,12 @@ function Chip({ checked, onChange, children }: { checked: boolean; onChange: (on
 const legend = "mb-2 p-0 text-[17px] font-bold";
 const fieldset = "m-0 flex flex-col border-0 border-t border-rule p-0 pt-5";
 const small = "flex flex-col gap-1 text-sm font-semibold";
+const group = "m-0 mt-1 flex flex-col border-0 p-0 [&+&]:mt-5";
+const sublegend = "mb-2 p-0 text-[15px] font-semibold";
 
 const num = (s: string) => (s.trim() === "" ? null : Number(s));
 
-export function ActingProfileForm({ initial, exists }: { initial: ActingProfile; exists: boolean }) {
+export function AuditionProfileForm({ initial, exists }: { initial: ActingProfile; exists: boolean }) {
   const [p, setP] = useState(initial);
   const [ages, setAges] = useState({ min: initial.age_min?.toString() ?? "", max: initial.age_max?.toString() ?? "" });
   const [saved, setSaved] = useState(exists);
@@ -89,7 +91,7 @@ export function ActingProfileForm({ initial, exists }: { initial: ActingProfile;
   }
 
   function remove() {
-    if (!window.confirm("Delete your acting profile? You can set it up again any time.")) return;
+    if (!window.confirm("Delete your audition profile? You can set it up again any time.")) return;
     setError("");
     start(async () => {
       const r = await deleteActingProfile();
@@ -104,7 +106,9 @@ export function ActingProfileForm({ initial, exists }: { initial: ActingProfile;
   return (
     <form onSubmit={save} className="flex flex-col gap-7">
       <fieldset className={fieldset}>
-        <legend className={legend}>Ages you can play</legend>
+        <legend className={legend}>Acting Range</legend>
+        <fieldset className={group}>
+        <legend className={sublegend}>Ages you can play</legend>
         <div className="flex items-end gap-3">
           <label className={small}>
             From
@@ -140,10 +144,10 @@ export function ActingProfileForm({ initial, exists }: { initial: ActingProfile;
             />
           </label>
         </div>
-      </fieldset>
+        </fieldset>
 
-      <fieldset className={fieldset}>
-        <legend className={legend}>Roles you’d play</legend>
+        <fieldset className={group}>
+        <legend className={sublegend}>Roles you’d play</legend>
         <div className="flex flex-wrap gap-2">
           {PLAYS.map((o) => (
             <Chip key={o.value} checked={p.plays.includes(o.value)} onChange={(on) => set({ plays: toggle(p.plays, o.value, on) })}>
@@ -151,10 +155,13 @@ export function ActingProfileForm({ initial, exists }: { initial: ActingProfile;
             </Chip>
           ))}
         </div>
+        </fieldset>
       </fieldset>
 
       <fieldset className={fieldset}>
-        <legend className={legend}>Voice</legend>
+        <legend className={legend}>Vocal Range</legend>
+        <fieldset className={group}>
+        <legend className={sublegend}>Voice type</legend>
         <div className="flex flex-wrap gap-2">
           {VOICE_TYPES.map((o) => (
             <Chip
@@ -169,10 +176,15 @@ export function ActingProfileForm({ initial, exists }: { initial: ActingProfile;
             I don’t sing
           </Chip>
         </div>
+        </fieldset>
         {!noSinging && (
-          <div className="mt-4 flex items-end gap-3">
+          <fieldset className={group}>
+          <legend className={sublegend}>
+            Range <span className="font-normal text-muted">(optional)</span>
+          </legend>
+          <div className="flex items-end gap-3">
             <label className={small}>
-              Range from
+              From
               <select value={p.range_low ?? ""} onChange={(e) => set({ range_low: e.target.value || null })} className="field h-12 w-[110px] px-3">
                 <option value="">—</option>
                 {NOTES.map((n) => (
@@ -194,11 +206,12 @@ export function ActingProfileForm({ initial, exists }: { initial: ActingProfile;
               </select>
             </label>
           </div>
+          </fieldset>
         )}
       </fieldset>
 
       <fieldset className={fieldset}>
-        <legend className={legend}>Where</legend>
+        <legend className={legend}>Search Range</legend>
         <div className="flex flex-wrap items-end gap-3">
           <label className={small} htmlFor={`${id}-zip`}>
             ZIP code
@@ -247,7 +260,7 @@ export function ActingProfileForm({ initial, exists }: { initial: ActingProfile;
           )}
           {saved && (
             <button type="button" disabled={pending} onClick={remove} className="btn-text ml-auto text-muted">
-              Delete my acting profile
+              Delete my audition profile
             </button>
           )}
         </div>

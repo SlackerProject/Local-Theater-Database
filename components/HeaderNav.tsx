@@ -51,21 +51,24 @@ function accountGroups(user: NonNullable<User>) {
     {
       title: "You",
       links: [
-        ...(user.pageSlug ? [{ href: `/person/${user.pageSlug}`, label: "Your page on stage" }] : []),
-        { href: "/acting-profile", label: "Your acting profile" },
-        { href: "/following", label: "Shows & follows" },
-        { href: `/u/${user.username}`, label: "Your contributions" },
-        { href: "/submissions", label: "Your submissions" },
+        ...(user.pageSlug ? [{ href: `/person/${user.pageSlug}`, label: "Your Public Page" }] : []),
+        { href: "/audition-profile", label: "Your Audition Profile" },
+        { href: "/following", label: "Shows & Follows" },
+        { href: `/u/${user.username}`, label: "Your LTD Page" },
+        { href: "/submissions", label: "Your Submissions" },
       ],
     },
-    { title: "Explore", links: EXPLORE },
+    {
+      title: "Explore",
+      links: [{ href: "/calendar", label: "Your Calendar" }, { href: "/notifications", label: "Your Notifications" }, ...EXPLORE],
+    },
     ...(user.canModerate
       ? [
           {
             title: "Moderation",
             links: [
               { href: "/moderate", label: "Moderate" },
-              ...(user.canWriteUpdates ? [{ href: "/updates/new", label: "Write an update" }] : []),
+              ...(user.canWriteUpdates ? [{ href: "/updates/new", label: "Write an Update" }] : []),
             ],
           },
         ]
@@ -83,7 +86,7 @@ function AccountMenuItems({ user, onPick, menu }: { user: NonNullable<User>; onP
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
             <path d="M12 5v14M5 12h14" />
           </svg>
-          Add a production
+          Add a Production
         </Link>
       </div>
       {accountGroups(user).map((g) => (
@@ -92,6 +95,14 @@ function AccountMenuItems({ user, onPick, menu }: { user: NonNullable<User>; onP
           {g.links.map((l) => (
             <Link key={l.href} href={l.href} role={role} className={menuItem} onClick={onPick}>
               {l.label}
+              {l.href === "/notifications" && user.unread > 0 && (
+                <>
+                  <span aria-hidden="true" className="ml-2 rounded bg-ink px-1.5 text-[13px] font-bold text-white">
+                    {user.unread}
+                  </span>
+                  <span className="sr-only">, {user.unread} new</span>
+                </>
+              )}
               {l.href === "/moderate" && user.waiting > 0 && (
                 <>
                   <WaitingCount count={user.waiting} className="ml-2" />
@@ -108,7 +119,7 @@ function AccountMenuItems({ user, onPick, menu }: { user: NonNullable<User>; onP
         </Link>
         <form action={signOut}>
           <button type="submit" role={role} className={`${menuItem} w-full cursor-pointer border-0 bg-transparent text-left text-base`}>
-            Sign out
+            Sign Out
           </button>
         </form>
       </div>
@@ -193,6 +204,38 @@ function useDismiss(open: boolean, close: () => void) {
 
 const menuItem = "link-quiet flex min-h-11 items-center px-4 font-semibold";
 
+// Desktop only: the main ways in, on their own row under the search, so
+// the search keeps its width. The current section is underlined.
+export function BrowseNav() {
+  return <BrowseLinks path={usePathname()} />;
+}
+
+// The same links before the current page is known (no underline)
+export function BrowseNavFallback() {
+  return <BrowseLinks path="" />;
+}
+
+function BrowseLinks({ path }: { path: string }) {
+  return (
+    <nav aria-label="Main" className="hidden items-center gap-7 text-[15px] font-semibold xl:flex">
+      {BROWSE.map((l) => {
+        const active = path === l.href || path.startsWith(`${l.href}/`);
+        return (
+          <Link
+            key={l.href}
+            href={l.href}
+            aria-current={active ? "page" : undefined}
+            className="relative inline-flex min-h-10 items-center whitespace-nowrap no-underline hover:underline"
+          >
+            {l.label}
+            {active && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-ink" />}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function HeaderNav({ user }: { user: User }) {
   const [account, setAccount] = useState(false);
   const [mobile, setMobile] = useState(false);
@@ -202,13 +245,8 @@ export function HeaderNav({ user }: { user: User }) {
 
   return (
     <>
-      {/* Desktop: Shows, People, Companies, the map pin, then Sign in, or the calendar, bell and account menu */}
-      <nav aria-label="Main" className="ml-auto hidden items-center gap-6 text-[15px] font-semibold xl:flex">
-        {BROWSE.map((l) => (
-          <Link key={l.href} href={l.href} className="link-quiet whitespace-nowrap">
-            {l.label}
-          </Link>
-        ))}
+      {/* Desktop: the map pin, then Sign in, or the calendar, bell and account menu (Shows, People… are on the row below, BrowseNav) */}
+      <nav aria-label="Your account" className="ml-auto hidden flex-none items-center gap-6 text-[15px] font-semibold xl:flex">
         {user ? (
           <span className="flex items-center gap-1">
             <MapLink active={path === "/map"} />
@@ -286,22 +324,15 @@ export function HeaderNav({ user }: { user: User }) {
             {user ? (
               <>
                 <span className="px-4 pb-1 text-sm text-muted">Signed in as {user.displayName}</span>
-                <Link href="/calendar" className={menuItem} onClick={() => setMobile(false)}>
-                  Your calendar
-                </Link>
-                <Link href="/notifications" className={menuItem} onClick={() => setMobile(false)}>
-                  Notifications
-                  {user.unread > 0 && <span className="ml-2 rounded bg-ink px-1.5 text-[13px] font-bold text-white">{user.unread}</span>}
-                </Link>
                 <AccountMenuItems user={user} menu={false} onPick={() => setMobile(false)} />
               </>
             ) : (
               <>
                 <Link href="/signin" className={menuItem} onClick={() => setMobile(false)}>
-                  Sign in
+                  Sign In
                 </Link>
                 <Link href="/signup" className={menuItem} onClick={() => setMobile(false)}>
-                  Create a free account
+                  Create a Free Account
                 </Link>
               </>
             )}

@@ -14,6 +14,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The audition profile was briefly at /acting-profile (Dec 2026)
+  async redirects() {
+    return [{ source: "/acting-profile", destination: "/audition-profile", permanent: true }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

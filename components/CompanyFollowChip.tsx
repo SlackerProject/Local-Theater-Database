@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { setFollow } from "@/app/follow-actions";
 
-// A small Follow / ✓ Following toggle for a company, beside a list row
+// A small badge beside a company's name: "✓ Following", or "+ Follow" to
+// follow it from there. Sits above a row-wide link (relative z-10).
 export function CompanyFollowChip({
   organizationId,
   name,
@@ -21,12 +22,12 @@ export function CompanyFollowChip({
   const [on, setOn] = useState(following);
   const [pending, start] = useTransition();
   const cls =
-    "inline-flex min-h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] px-3 text-sm font-semibold no-underline";
+    "relative z-10 ml-2 inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-full px-2 align-middle text-[13px] font-semibold leading-none no-underline";
 
   if (!signedIn) {
     return (
-      <Link href={`/signin?next=${encodeURIComponent(path)}`} aria-label={`Follow ${name}`} className={`${cls} border-field text-ink`}>
-        Follow
+      <Link href={`/signin?next=${encodeURIComponent(path)}`} aria-label={`Follow ${name}`} className={`${cls} border border-field text-ink`}>
+        + Follow
       </Link>
     );
   }
@@ -47,14 +48,14 @@ export function CompanyFollowChip({
       disabled={pending}
       aria-pressed={on}
       aria-label={`${on ? "Following" : "Follow"} ${name}`}
-      className={`${cls} cursor-pointer ${on ? "border-ink bg-ink text-white" : "border-field bg-transparent text-ink"}`}
+      className={`${cls} cursor-pointer border ${on ? "border-soft bg-soft text-ink" : "border-field bg-transparent text-ink hover:border-ink"}`}
     >
       {on && (
-        <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
       )}
-      {on ? "Following" : "Follow"}
+      {on ? "Following" : "+ Follow"}
     </button>
   );
 }

@@ -160,7 +160,7 @@ async function Profile({ params }: Pick<PageProps<"/u/[username]">, "params">) {
       else if (r.entity_table === "award_entries") text = "Added an award";
       else text = <>Corrected {pageLink(r.entity_table, r.entity_id) ?? "a page"}</>;
     } else if (r.reason === "full_breakdown") {
-      text = <>Completed the role breakdown for {prodLink(r.entity_id) ?? "a production"}</>;
+      text = <>Listed all the roles for {prodLink(r.entity_id) ?? "a production"}</>;
     } else if (r.reason === "adjustment") {
       text = "Points adjustment";
     }

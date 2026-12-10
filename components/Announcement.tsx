@@ -50,7 +50,7 @@ export function AnnouncementText({ a, myRoles = [] }: { a: A; myRoles?: string[]
     return (
       <span>
         Your auditions for {show} are missing role details. Add them so actors who fit can find you, and earn 5
-        points for a Full Breakdown.
+        points for getting the All Roles Listed tag.
       </span>
     );
   }

@@ -53,7 +53,7 @@ export function AuditionList({ rows, signedIn, path, showMiles }: { rows: Auditi
                 <Link href={`/production/${p.slug}`} className="link-quiet font-bold after:absolute after:inset-0">
                   {title} ({p.year})
                 </Link>
-                {full && <span className="tag">Full Breakdown</span>}
+                {full && <span className="tag">All Roles Listed</span>}
               </span>
               {p.organization && (
                 <span className="text-sm text-muted">

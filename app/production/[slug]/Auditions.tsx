@@ -134,7 +134,7 @@ export function Auditions({
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="heading">Auditions</h2>
         <span className="flex flex-wrap gap-2">
-          {full && <span className="tag">Full Breakdown</span>}
+          {full && <span className="tag">All Roles Listed</span>}
           {precast && <span className="tag">Casting soon</span>}
         </span>
       </div>

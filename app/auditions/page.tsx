@@ -133,7 +133,7 @@ async function Finder({ searchParams }: Pick<PageProps<"/auditions">, "searchPar
       past: a.starts_at < now,
     });
   }
-  // Full Breakdowns first, then soonest first (the order they arrived in)
+  // All Roles Listed first, then soonest first (the order they arrived in)
   const all = [...byProduction.values()];
   const rows = all.filter((r) => !r.past).sort((a, b) => Number(b.full) - Number(a.full));
   // Theirs: soonest first, then the ones already past (most recent first)

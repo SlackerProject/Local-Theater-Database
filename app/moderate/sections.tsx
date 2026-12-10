@@ -125,7 +125,7 @@ export async function RepRequestsSection({ user }: { user: CurrentUser }) {
               </strong>{" "}
               <ContributorTag points={points.get(r.user_id)} /> helps run{" "}
               {r.organization ? (
-                <Link href={`/company/${r.organization.slug}/team`} className="font-bold">
+                <Link href={`/company/${r.organization.slug}/home`} className="font-bold">
                   {r.organization.name}
                 </Link>
               ) : (

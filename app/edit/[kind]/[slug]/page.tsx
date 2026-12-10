@@ -25,13 +25,13 @@ import { SameAsLink } from "./SameAsLink";
 
 export const metadata: Metadata = { title: "Correction" };
 
-export default function EditPage({ params }: PageProps<"/edit/[kind]/[slug]">) {
+export default function EditPage({ params, searchParams }: PageProps<"/edit/[kind]/[slug]">) {
   return (
     <>
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-[980px] flex-1 flex-col gap-6 px-4 pb-16 pt-8 md:px-8 md:pt-10">
         <Suspense fallback={<p className="text-muted">Loading…</p>}>
-          <Edit params={params} />
+          <Edit params={params} searchParams={searchParams} />
         </Suspense>
       </main>
       <SiteFooter />
@@ -41,8 +41,11 @@ export default function EditPage({ params }: PageProps<"/edit/[kind]/[slug]">) {
 
 async function Edit({
   params,
-}: Pick<PageProps<"/edit/[kind]/[slug]">, "params">) {
+  searchParams,
+}: Pick<PageProps<"/edit/[kind]/[slug]">, "params" | "searchParams">) {
   const { kind, slug } = await params;
+  // ?field=description opens that field, ready to fix (from Company Home)
+  const { field: fieldParam } = await searchParams;
   if (!(kind in KINDS)) notFound();
   const pageKind = kind as PageKind;
   const { table } = KINDS[pageKind];
@@ -50,10 +53,11 @@ async function Edit({
 
   const user = await getCurrentUser();
   if (!user)
-    redirect(`/signin?next=${encodeURIComponent(`/edit/${pageKind}/${slug}`)}`);
+    redirect(`/signin?next=${encodeURIComponent(`/edit/${pageKind}/${slug}${typeof fieldParam === "string" ? `?field=${fieldParam}` : ""}`)}`);
   const supabase = await createClient();
 
   const fields = FIELDS[table];
+  const focusField = typeof fieldParam === "string" && fields.some((f) => f.key === fieldParam) ? fieldParam : undefined;
   const columns = ["id", ...fields.map((f) => f.key)].join(", ");
   const { data: row } = await supabase
     .from(table)
@@ -277,6 +281,7 @@ async function Edit({
         showTitle={roleShow?.title}
         isModerator={isModerator}
         publishesNow={publishesNow}
+        focusField={focusField}
       />
     </>
   );

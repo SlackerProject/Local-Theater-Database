@@ -13,7 +13,7 @@ async function run(fn: () => PromiseLike<{ error: { message: string } | null }>,
   return { ok: true };
 }
 
-const pagesFor = (slug: string) => [`/company/${slug}`, `/company/${slug}/team`, "/notifications", "/moderate"];
+const pagesFor = (slug: string) => [`/company/${slug}`, `/company/${slug}/home`, "/notifications", "/moderate"];
 
 export async function requestToHelpRun(orgId: string, slug: string, role: string, note: string): Promise<Result> {
   if (!isRepRole(role)) return { ok: false, error: "Pick your role." };

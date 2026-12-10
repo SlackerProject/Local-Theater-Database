@@ -60,8 +60,8 @@ export function TeamNoticeActions({
 
   return (
     <span className="flex flex-wrap items-center gap-4">
-      <Link href={kind === "company_rep_approved" ? `${companyHref}/team` : companyHref} className="text-[15px] font-semibold">
-        {kind === "company_rep_approved" ? "See Your Team" : `Go to ${company.name}`}
+      <Link href={kind === "company_rep_approved" ? `${companyHref}/home` : companyHref} className="text-[15px] font-semibold">
+        {kind === "company_rep_approved" ? "Go to Company Home" : `Go to ${company.name}`}
       </Link>
       <button type="button" disabled={pending} onClick={() => run(() => dismissNotification(notificationId).then((r) => ({ ok: r.ok })), "Dismissed.")} className="btn-text text-sm">
         Dismiss

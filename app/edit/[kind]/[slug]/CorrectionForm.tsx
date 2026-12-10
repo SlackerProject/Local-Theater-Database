@@ -56,6 +56,7 @@ export function CorrectionForm({
   showTitle,
   isModerator,
   publishesNow = isModerator,
+  focusField,
 }: {
   table: PageTable;
   id: string;
@@ -71,6 +72,7 @@ export function CorrectionForm({
   showTitle?: string;
   isModerator: boolean;
   publishesNow?: boolean; // moderators, and people who help run the company
+  focusField?: string; // open this field ready to edit
 }) {
   // Only what has changed is kept
   const [edits, setEdits] = useState<Record<string, FieldValue>>({});
@@ -243,6 +245,7 @@ export function CorrectionForm({
                 <FieldRow
                   key={f.key}
                   field={f}
+                  autoOpen={f.key === focusField}
                   value={f.key in edits ? edits[f.key] : current[f.key]}
                   display={f.key in editLabels ? editLabels[f.key] : labels[f.key]}
                   original={current[f.key]}
@@ -375,6 +378,7 @@ function show(value: FieldValue, display?: string) {
 
 function FieldRow({
   field,
+  autoOpen = false,
   value,
   display,
   original,
@@ -385,6 +389,7 @@ function FieldRow({
   onUndo,
 }: {
   field: FieldDef;
+  autoOpen?: boolean;
   value: FieldValue;
   display?: string;
   original: FieldValue;
@@ -394,7 +399,7 @@ function FieldRow({
   onChange: (v: FieldValue, label?: string) => void;
   onUndo: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(autoOpen && !locked);
   const [draft, setDraft] = useState<string>(value === null ? "" : String(value));
   const [draftLabel, setDraftLabel] = useState<string | undefined>(display);
   const [problem, setProblem] = useState("");
@@ -407,6 +412,13 @@ function FieldRow({
         : display,
   );
   const inputId = `f-${field.key}`;
+  // Opened from a "Fix" link: bring the field into view and put the cursor in it
+  useEffect(() => {
+    if (!autoOpen) return;
+    const el = document.getElementById(inputId);
+    el?.scrollIntoView({ block: "center" });
+    el?.focus({ preventScroll: true });
+  }, [autoOpen, inputId]);
 
   function done() {
     // Multi-line boxes keep their line breaks (one ticket price per line,

@@ -582,7 +582,7 @@ async function Company({
           <div className="flex flex-col items-end gap-1.5">
             <EditButton kind="company" slug={slug} signedIn={!!user} />
             <TeamLink
-              href={user ? `/company/${slug}/team` : `/signin?next=${encodeURIComponent(`/company/${slug}/team`)}`}
+              href={user ? `/company/${slug}/home` : `/signin?next=${encodeURIComponent(`/company/${slug}/home`)}`}
               status={myRep?.status ?? (hasRole(user, "moderator") ? "moderator" : null)}
             />
           </div>
@@ -705,16 +705,16 @@ async function Company({
             {upcoming.length === 0 ? (
               <p className="m-0 text-muted">No upcoming shows listed yet.</p>
             ) : (
-              <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
+              <ul className="m-0 flex list-none flex-col gap-4 p-0">
                 {upcoming.map((p) => {
                   const nowOn = !!p.opening_date && p.opening_date <= today;
                   const tickets = p.ticket_url ?? org.tickets_url;
                   return (
                     <li
                       key={p.id}
-                      className="flex gap-3 rounded-lg border border-rule p-3"
+                      className="flex gap-4 rounded-lg border border-rule p-4 md:gap-6"
                     >
-                      <div className="w-[76px] shrink-0">
+                      <div className="w-[112px] shrink-0 md:w-[150px]">
                         <PosterTile
                           href={`/production/${p.slug}`}
                           title={title(p)}
@@ -724,40 +724,37 @@ async function Company({
                           company={org.name}
                         />
                       </div>
-                      <div className="flex min-w-0 flex-col gap-0.5">
+                      <div className="flex min-w-0 flex-col gap-1">
                         {nowOn && (
-                          <span className="text-[12px] font-bold uppercase tracking-[0.06em] text-muted">
-                            Now playing
-                          </span>
+                          <span className="tag self-start">Now playing</span>
                         )}
                         <Link
                           href={`/production/${p.slug}`}
-                          className="font-bold leading-tight"
+                          className="text-[22px] font-extrabold leading-tight md:text-[28px]"
                         >
                           {title(p)}
                         </Link>
-                        <span className="text-[14px]">
+                        <span className="text-[17px] font-semibold">
                           {shortRun(p.opening_date, p.closing_date) || p.year}
                         </span>
-                        {p.location && p.location.slug !== venue?.slug && (
-                          <span className="text-[14px] text-muted">
+                        {p.location && (
+                          <span className="text-[15px] text-muted">
                             {p.location.name}
                           </span>
                         )}
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
                           <WantToSee
                             productionId={p.id}
                             path={path}
                             signedIn={!!user}
                             saved={wantToSee.has(p.id)}
-                            small
                           />
                           {tickets && (
                             <a
                               href={tickets}
                               rel="noopener noreferrer"
                               target="_blank"
-                              className="btn-primary min-h-10 px-4 text-sm"
+                              className="btn-primary"
                             >
                               Tickets
                             </a>
@@ -785,12 +782,12 @@ async function Company({
           {/* Past productions: one compact grid, newest first */}
           {past.length > 0 ? (
             <section className="flex flex-col gap-3">
-              <h2 className="heading border-b border-rule pb-2">
-                {upcoming.length ? "Past" : "Productions"}
+              <h2 className={upcoming.length ? "subheading border-b border-rule pb-2 text-muted" : "heading border-b border-rule pb-2"}>
+                {upcoming.length ? "Past Productions" : "Productions"}
               </h2>
               {(() => {
                 const grid = (
-                  <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 xl:grid-cols-5">
+                  <div className={`grid gap-3 ${upcoming.length ? "grid-cols-4 sm:grid-cols-5 xl:grid-cols-6" : "grid-cols-3 gap-4 sm:grid-cols-4 xl:grid-cols-5"}`}>
                     {past.map((p, i) => (
                       <div
                         key={p.id}
@@ -854,7 +851,7 @@ async function Company({
 function TeamLink({ href, status }: { href: string; status: string | null }) {
   const label =
     status === "active" || status === "moderator"
-      ? "Company Team"
+      ? "Company Home"
       : status === "invited"
         ? "You’re Invited to Help Run This"
         : status === "pending"

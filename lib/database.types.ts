@@ -2600,6 +2600,10 @@ export type Database = {
       clean_audition_links: { Args: { p_links: Json }; Returns: Json }
       clean_audition_roles: { Args: { p_roles: Json }; Returns: Json }
       close_company_rep_notices: { Args: { p_rep: string }; Returns: undefined }
+      company_home_stats: {
+        Args: { p_org: string }
+        Returns: Record<string, unknown>
+      }
       confirm_company_rep: { Args: { p_id: string }; Returns: undefined }
       convert_to_young_performer: {
         Args: { p_credit_ids: string[] }

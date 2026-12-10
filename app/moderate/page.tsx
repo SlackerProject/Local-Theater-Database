@@ -11,7 +11,7 @@ import { sameNameMatches } from "@/lib/same-name";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { ReviewCard } from "./ReviewCard";
 import { UploadQueue, type QueueGroup } from "./UploadQueue";
-import { AuditionsSection, AwardsSection, ClaimsSection, DisputesSection, QueueHeading } from "./sections";
+import { AuditionsSection, AwardsSection, ClaimsSection, DisputesSection, QueueHeading, RepRequestsSection } from "./sections";
 import { KIND_FOR_TABLE } from "@/lib/corrections";
 import { CorrectionsSection } from "./corrections";
 import { ModerationNav } from "./ModerationNav";
@@ -70,10 +70,11 @@ async function Queue({ searchParams }: Pick<PageProps<"/moderate">, "searchParam
   ]);
 
   // How many of each are waiting, for the summary at the top
-  const [{ count: claimCount }, { count: disputeCount }, { data: otherProposals }] = await Promise.all([
+  const [{ count: claimCount }, { count: disputeCount }, { data: otherProposals }, { count: repCount }] = await Promise.all([
     supabase.from("person_claims").select("id", { count: "exact", head: true }).eq("status", "pending"),
     supabase.from("notifications").select("id", { count: "exact", head: true }).eq("status", "disputed"),
     supabase.from("edit_proposals").select("entity_table").eq("status", "pending").neq("entity_table", "production_submission").limit(2000),
+    supabase.from("company_reps").select("id", { count: "exact", head: true }).eq("status", "pending"),
   ]);
   const proposalCount = (tables: string[]) => (otherProposals ?? []).filter((p) => tables.includes(p.entity_table)).length;
 
@@ -136,6 +137,7 @@ async function Queue({ searchParams }: Pick<PageProps<"/moderate">, "searchParam
 
   const waiting = [
     { id: "claims", label: "page claims", n: claimCount ?? 0 },
+    { id: "company-team", label: "company team requests", n: repCount ?? 0 },
     { id: "disputes", label: "disputes", n: disputeCount ?? 0 },
     { id: "corrections", label: "corrections", n: proposalCount(Object.keys(KIND_FOR_TABLE)) },
     { id: "auditions", label: "audition dates", n: proposalCount(["auditions"]) },
@@ -176,6 +178,7 @@ async function Queue({ searchParams }: Pick<PageProps<"/moderate">, "searchParam
       )}
       {params.rejected && <Banner>Submission rejected and sent back to the contributor.</Banner>}
       <ClaimsSection user={user} />
+      <RepRequestsSection user={user} />
       <DisputesSection />
       <CorrectionsSection />
       <AuditionsSection />

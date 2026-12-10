@@ -8,7 +8,7 @@ import { type ProductionTile } from "@/components/ProductionsByYear";
 import { SeeAll } from "@/components/SeeAll";
 import { PosterTile } from "@/components/PosterTile";
 import { mediaUrl } from "@/lib/media";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, hasRole } from "@/lib/auth";
 import { FollowButton } from "@/components/FollowButton";
 import { ModeratorDeleteSection } from "@/components/ModeratorDeleteSection";
 import { EditButton, SuggestEdit } from "@/components/SuggestEdit";
@@ -213,6 +213,7 @@ async function Company({
     { data: ownAwards },
     { data: watching },
     { data: reminders },
+    { data: myRep },
   ] = await Promise.all([
     supabase.rpc("follower_count", { p_organization_id: org.id }),
     user
@@ -255,6 +256,15 @@ async function Company({
           .eq("user_id", user.id)
           .in("production_id", ids)
       : Promise.resolve({ data: [] }),
+    user
+      ? supabase
+          .from("company_reps")
+          .select("status")
+          .eq("organization_id", org.id)
+          .eq("user_id", user.id)
+          .in("status", ["pending", "invited", "active"])
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
   // Awards: everything its productions earned, plus its own honors
@@ -569,7 +579,13 @@ async function Company({
               {org.name}
             </h1>
           </div>
-          <EditButton kind="company" slug={slug} signedIn={!!user} />
+          <div className="flex flex-col items-end gap-1.5">
+            <EditButton kind="company" slug={slug} signedIn={!!user} />
+            <TeamLink
+              href={user ? `/company/${slug}/team` : `/signin?next=${encodeURIComponent(`/company/${slug}/team`)}`}
+              status={myRep?.status ?? (hasRole(user, "moderator") ? "moderator" : null)}
+            />
+          </div>
         </div>
         {(org.town ||
           org.founded_year ||
@@ -831,5 +847,25 @@ async function Company({
         afterDelete="/companies"
       />
     </>
+  );
+}
+
+// Beside Edit: how this member relates to the company's team
+function TeamLink({ href, status }: { href: string; status: string | null }) {
+  const label =
+    status === "active" || status === "moderator"
+      ? "Company Team"
+      : status === "invited"
+        ? "You’re Invited to Help Run This"
+        : status === "pending"
+          ? "Request Sent"
+          : "I Help Run This Company";
+  return (
+    <Link
+      href={href}
+      className={`text-right text-[14px] font-semibold ${status === "pending" ? "text-muted" : status === "invited" ? "" : "link-quiet text-muted"}`}
+    >
+      {label}
+    </Link>
   );
 }

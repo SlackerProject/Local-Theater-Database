@@ -77,6 +77,9 @@ async function Edit({
   let roleShow: { id: string; title: string } | null =
     table === "shows" ? { id: record.id, title: name } : null;
 
+  // The company whose team can publish this page directly
+  let teamOrg: string | null = table === "organizations" ? record.id : null;
+
   if (table === "organizations") {
     const { data: o } = await supabase
       .from("organizations")
@@ -90,7 +93,7 @@ async function Edit({
     const { data: p } = await supabase
       .from("productions")
       .select(
-        `year, title_override, show:shows(id, title), organization:organizations(name), location:locations(name),
+        `year, title_override, show:shows(id, title), organization:organizations(id, name), location:locations(name),
          poster:media!productions_poster_fk(thumb_key, palette),
          credits(id, kind, role_name, billing_order, is_understudy, is_young_performer, person:people(id, display_name), character:show_characters(id, name)),
          performances(id, starts_at, label, is_cancelled, location_id)`,
@@ -105,6 +108,7 @@ async function Edit({
     };
     if (p?.show) roleShow = { id: p.show.id, title: p.show.title };
     if (p?.organization) labels.organization_id = p.organization.name;
+    teamOrg = p?.organization?.id ?? null;
     if (p?.location) labels.location_id = p.location.name;
     credits = (p?.credits ?? [])
       .sort((a, b) => a.billing_order - b.billing_order)
@@ -176,6 +180,8 @@ async function Edit({
   }
 
   const isModerator = hasRole(user, "moderator");
+  const onTeam = !isModerator && !!teamOrg && (await supabase.rpc("is_company_rep", { p_org: teamOrg })).data === true;
+  const publishesNow = isModerator || onTeam;
 
   return (
     <>
@@ -187,10 +193,10 @@ async function Edit({
           </Link>
         </h1>
         <p className="m-0 max-w-[760px] text-[15px]">
-          {isModerator ? (
+          {publishesNow ? (
             <>
-              Make your changes, then click <strong>Save Changes</strong>. As a
-              moderator, your changes go live right away.
+              Make your changes, then click <strong>Save Changes</strong>.{" "}
+              {isModerator ? "As a moderator" : "You help run this company, so"} your changes go live right away.
             </>
           ) : (
             <>
@@ -270,6 +276,7 @@ async function Edit({
         roles={roles}
         showTitle={roleShow?.title}
         isModerator={isModerator}
+        publishesNow={publishesNow}
       />
     </>
   );

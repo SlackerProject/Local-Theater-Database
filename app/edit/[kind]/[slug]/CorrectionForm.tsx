@@ -55,6 +55,7 @@ export function CorrectionForm({
   roles,
   showTitle,
   isModerator,
+  publishesNow = isModerator,
 }: {
   table: PageTable;
   id: string;
@@ -69,6 +70,7 @@ export function CorrectionForm({
   roles?: RoleLine[];
   showTitle?: string;
   isModerator: boolean;
+  publishesNow?: boolean; // moderators, and people who help run the company
 }) {
   // Only what has changed is kept
   const [edits, setEdits] = useState<Record<string, FieldValue>>({});
@@ -343,7 +345,7 @@ export function CorrectionForm({
         )}
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" disabled={pending} onClick={submit} className="btn-primary min-h-11">
-            {pending ? "Sending…" : isModerator ? "Save Changes" : "Submit Changes"}
+            {pending ? "Sending…" : publishesNow ? "Save Changes" : "Submit Changes"}
           </button>
           <Link href={pagePath} className="font-semibold">
             Cancel

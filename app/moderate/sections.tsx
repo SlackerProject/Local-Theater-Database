@@ -6,6 +6,8 @@ import { hasRole, type CurrentUser } from "@/lib/auth";
 import { describeChanges, type Revision } from "@/lib/changes";
 import { AuditionButtons, AwardButtons, ClaimButtons, DisputeButtons } from "./ModerationButtons";
 import { ContributorTag, pointsFor } from "@/components/badges/ContributorMedal";
+import { ReviewButtons } from "@/app/company/[slug]/team/TeamControls";
+import { repRoleLabel } from "@/lib/companyReps";
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" });
@@ -89,6 +91,56 @@ export async function ClaimsSection({ user }: { user: CurrentUser }) {
             canVouch={hasRole(user, "trusted")}
             vouched={!!c.vouched_by}
           />
+        </article>
+      ))}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------
+// "I Help Run This Company" requests
+// ---------------------------------------------------------------------
+export async function RepRequestsSection({ user }: { user: CurrentUser }) {
+  const supabase = await createClient();
+  const { data: requests } = await supabase
+    .from("company_reps")
+    .select(
+      `id, user_id, role, note, created_at,
+       organization:organizations(slug, name),
+       member:profiles!company_reps_user_id_fkey(username, display_name)`,
+    )
+    .eq("status", "pending")
+    .order("created_at", { ascending: true });
+  if (!requests?.length) return null;
+  const points = await pointsFor(requests.map((r) => r.user_id));
+  return (
+    <section className="flex flex-col">
+      <QueueHeading id="company-team" title="Company Team Requests" count={requests.length} />
+      {requests.map((r) => (
+        <article key={r.id} className={item}>
+          <div className={body}>
+            <p className={lead}>
+              <strong>
+                {r.member?.display_name} (@{r.member?.username})
+              </strong>{" "}
+              <ContributorTag points={points.get(r.user_id)} /> helps run{" "}
+              {r.organization ? (
+                <Link href={`/company/${r.organization.slug}/team`} className="font-bold">
+                  {r.organization.name}
+                </Link>
+              ) : (
+                "a company"
+              )}{" "}
+              as {repRoleLabel(r.role)}.
+            </p>
+            <span className="text-sm text-muted">Asked {when(r.created_at)}</span>
+            {r.note && <p className={quote}>{r.note}</p>}
+          </div>
+          {r.user_id === user.id && !hasRole(user, "admin") ? (
+            <span className="text-[15px] text-muted">Your own request: another moderator reviews it.</span>
+          ) : (
+            <ReviewButtons id={r.id} slug={r.organization?.slug ?? ""} />
+          )}
         </article>
       ))}
     </section>

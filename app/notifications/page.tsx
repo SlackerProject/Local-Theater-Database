@@ -13,6 +13,8 @@ import { SiteUpdateNotice } from "@/components/SiteUpdateNotice";
 import { KeepAllButton, NotificationActions } from "./NotificationActions";
 import { FeedbackReplyBox, FeedbackThread, type FeedbackMessage } from "@/components/FeedbackReply";
 import { feedbackKind } from "@/lib/feedback";
+import { repRoleLabel } from "@/lib/companyReps";
+import { TeamNoticeActions } from "@/components/TeamNotice";
 
 export const metadata: Metadata = { title: "Notifications" };
 
@@ -41,7 +43,7 @@ async function Notifications() {
   if (!user) redirect("/signin?next=/notifications");
 
   const supabase = await createClient();
-  const [{ data: rows }, { data: page }, { data: news }, { data: siteUpdates }, { data: replies }, { data: alerts }] = await Promise.all([
+  const [{ data: rows }, { data: page }, { data: news }, { data: siteUpdates }, { data: replies }, { data: alerts }, { data: teamNotices }] = await Promise.all([
     supabase
       .from("notifications")
       .select("id, status, resolution, dispute_note, created_at, revision:revisions(id, entity_table, entity_id, action, before, after, changed_by, changed_at)")
@@ -78,6 +80,16 @@ async function Notifications() {
       .in("kind", [...AUDITION_ALERT_KINDS])
       .order("created_at", { ascending: false })
       .limit(30),
+    supabase
+      .from("notifications")
+      .select(
+        `id, kind, status, created_at,
+         rep:company_reps(id, role, status, organization:organizations(slug, name), inviter:profiles!company_reps_invited_by_fkey(display_name))`,
+      )
+      .eq("user_id", user.id)
+      .in("kind", ["company_rep_approved", "company_rep_declined", "company_rep_invited", "company_rep_check"])
+      .order("created_at", { ascending: false })
+      .limit(20),
   ]);
   // One entry per piece of feedback (the newest notification for it)
   const feedback = [...new Map((replies ?? []).filter((n) => n.feedback).map((n) => [n.feedback!.id, n] as const)).values()];
@@ -123,8 +135,54 @@ async function Notifications() {
     );
   };
 
+  const team = (teamNotices ?? []).filter((n) => n.rep?.organization);
+  const teamText = (n: (typeof team)[number]) => {
+    const company = <strong>{n.rep!.organization!.name}</strong>;
+    if (n.kind === "company_rep_approved") return <>You’re on the team for {company}. Your changes to its page and shows now go live right away.</>;
+    if (n.kind === "company_rep_declined") return <>Your request to help run {company} wasn’t approved.</>;
+    if (n.kind === "company_rep_invited")
+      return (
+        <>
+          {n.rep!.inviter?.display_name ?? "A teammate"} invited you to help run {company} as {repRoleLabel(n.rep!.role)}.
+        </>
+      );
+    return <>Still helping run {company}?</>;
+  };
+
   return (
     <>
+      {team.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="heading">Your Companies</h2>
+          <ul className="m-0 flex list-none flex-col border-t border-rule p-0">
+            {team.map((n) => {
+              const unread = n.status === "unread";
+              return (
+                <li key={n.id} className="flex gap-3 border-b border-rule py-4">
+                  <span aria-hidden="true" className={`mt-2 h-2.5 w-2.5 flex-none rounded-full ${unread ? "bg-ink" : "bg-transparent"}`} />
+                  <div className={`flex min-w-0 flex-1 flex-col gap-2 ${unread ? "" : "text-muted"}`}>
+                    <span>
+                      {teamText(n)}
+                      {unread && <span className="sr-only"> (new)</span>}
+                    </span>
+                    <span className="text-sm text-muted">{formatWhen(n.created_at)}</span>
+                    {unread && (
+                      <TeamNoticeActions
+                        notificationId={n.id}
+                        kind={n.kind}
+                        repId={n.rep!.id}
+                        repStatus={n.rep!.status}
+                        company={n.rep!.organization!}
+                      />
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {!!alerts?.length && (
         <section className="flex flex-col gap-3">
           <h2 className="heading">Auditions</h2>

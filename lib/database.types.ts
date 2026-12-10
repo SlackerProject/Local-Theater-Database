@@ -671,6 +671,91 @@ export type Database = {
           },
         ]
       }
+      company_reps: {
+        Row: {
+          confirmed_at: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          ended_at: string | null
+          ended_by: string | null
+          id: string
+          invited_by: string | null
+          note: string | null
+          organization_id: string
+          role: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          confirmed_at?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          ended_at?: string | null
+          ended_by?: string | null
+          id?: string
+          invited_by?: string | null
+          note?: string | null
+          organization_id: string
+          role: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          confirmed_at?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          ended_at?: string | null
+          ended_by?: string | null
+          id?: string
+          invited_by?: string | null
+          note?: string | null
+          organization_id?: string
+          role?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_reps_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_reps_ended_by_fkey"
+            columns: ["ended_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_reps_invited_by_fkey"
+            columns: ["invited_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_reps_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_reps_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       credits: {
         Row: {
           added_by_owner: boolean
@@ -1297,6 +1382,7 @@ export type Database = {
           audition_id: string | null
           award_entry_id: string | null
           bug_report_id: string | null
+          company_rep_id: string | null
           created_at: string
           credit_id: string | null
           dispute_note: string | null
@@ -1317,6 +1403,7 @@ export type Database = {
           audition_id?: string | null
           award_entry_id?: string | null
           bug_report_id?: string | null
+          company_rep_id?: string | null
           created_at?: string
           credit_id?: string | null
           dispute_note?: string | null
@@ -1336,6 +1423,7 @@ export type Database = {
           audition_id?: string | null
           award_entry_id?: string | null
           bug_report_id?: string | null
+          company_rep_id?: string | null
           created_at?: string
           credit_id?: string | null
           dispute_note?: string | null
@@ -1371,6 +1459,13 @@ export type Database = {
             columns: ["bug_report_id"]
             isOneToOne: false
             referencedRelation: "bug_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_company_rep_id_fkey"
+            columns: ["company_rep_id"]
+            isOneToOne: false
+            referencedRelation: "company_reps"
             referencedColumns: ["id"]
           },
           {
@@ -2396,6 +2491,10 @@ export type Database = {
       }
       add_crew_positions: { Args: { p_names: string[] }; Returns: number }
       allow_distinct_person: { Args: { p_name: string }; Returns: undefined }
+      answer_company_rep_invite: {
+        Args: { p_accept: boolean; p_id: string }
+        Returns: undefined
+      }
       answer_feedback: {
         Args: { p_body: string; p_id: string }
         Returns: undefined
@@ -2500,6 +2599,8 @@ export type Database = {
       claim_state: { Args: { p_person_id: string }; Returns: string }
       clean_audition_links: { Args: { p_links: Json }; Returns: Json }
       clean_audition_roles: { Args: { p_roles: Json }; Returns: Json }
+      close_company_rep_notices: { Args: { p_rep: string }; Returns: undefined }
+      confirm_company_rep: { Args: { p_id: string }; Returns: undefined }
       convert_to_young_performer: {
         Args: { p_credit_ids: string[] }
         Returns: Json
@@ -2538,6 +2639,7 @@ export type Database = {
       }
       dismiss_notification: { Args: { p_id: string }; Returns: undefined }
       edge_for: { Args: { p_ground: string }; Returns: string }
+      end_company_rep: { Args: { p_id: string }; Returns: undefined }
       find_people_by_names: {
         Args: { p_names: string[] }
         Returns: {
@@ -2583,7 +2685,12 @@ export type Database = {
           visitors: number
         }[]
       }
+      invite_company_rep: {
+        Args: { p_org: string; p_role: string; p_user: string }
+        Returns: string
+      }
       is_banned: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_company_rep: { Args: { p_org: string }; Returns: boolean }
       keep_all_notifications: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -2853,6 +2960,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      request_company_rep: {
+        Args: { p_note: string; p_org: string; p_role: string }
+        Returns: string
+      }
       resolve_bug: {
         Args: { p_id: string; p_status: string }
         Returns: undefined
@@ -2881,6 +2992,10 @@ export type Database = {
       }
       review_claim: {
         Args: { p_claim_id: string; p_verify: boolean }
+        Returns: undefined
+      }
+      review_company_rep: {
+        Args: { p_approve: boolean; p_id: string }
         Returns: undefined
       }
       review_correction: {
@@ -2950,6 +3065,10 @@ export type Database = {
         Returns: undefined
       }
       send_breakdown_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      send_company_rep_checks: {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }

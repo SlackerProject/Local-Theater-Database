@@ -146,7 +146,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
        color_ground, color_ground_2, color_ink, color_soft, color_accent,
        poster:media!productions_poster_fk(thumb_key, storage_key, width, height),
        show:shows(id, slug, title, subtitle, type, authors),
-       organization:organizations(slug, name, website_url, logo:media!organizations_logo_fk(thumb_key)),
+       organization:organizations(id, slug, name, website_url, logo:media!organizations_logo_fk(thumb_key)),
        location:locations(id, slug, name, stage_name, street_address, town, state),
        performances(id, starts_at, label, is_cancelled, location_id, venue:locations(name, street_address, town, state)),
        credits(id, kind, role_name, billing_order, is_understudy, is_young_performer,
@@ -296,6 +296,9 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
   const auditionRoles = [...(p.audition_roles ?? [])].sort((a, b) => a.sort_order - b.sort_order) as StoredRole[];
   const showAuditions = precast || auditionRows.some((a) => !a.past);
   // Views, saves and nearby actors who fit (each empty when under 3)
+  // People who help run the company publish audition details directly
+  const onTeam =
+    !!user && !!p.organization && !hasRole(user, "trusted") && (await supabase.rpc("is_company_rep", { p_org: p.organization.id })).data === true;
   const { data: auditionStats } = showAuditions ? await supabase.rpc("audition_stats", { p_production: p.id }).maybeSingle() : { data: null };
   // Before anyone's cast, the show's roles stand in for the cast list
   const { data: roleRows } = cast.length
@@ -452,7 +455,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
               myRoles={auditionFollow?.roles ?? []}
               company={p.organization ? { slug: p.organization.slug, name: p.organization.name, website: p.organization.website_url } : null}
               pendingMine={!!myAuditionProposal}
-              canPublish={hasRole(user, "trusted")}
+              canPublish={hasRole(user, "trusted") || onTeam}
               roles={auditionRoles}
               fits={actingProfile ? fittingRoles(auditionRoles, actingProfile as MatchProfile, p.audition_all_genders) : []}
               allGenders={p.audition_all_genders}

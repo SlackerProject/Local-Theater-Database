@@ -1,10 +1,17 @@
 "use server";
 
+import { after } from "next/server";
+import { fillVenuePins } from "@/lib/geocode";
 import { createClient } from "@/lib/supabase/server";
-import { buildBundle, looksLikeFormState, type FormState } from "@/lib/submission";
+import { buildBundle, checkBundle, looksLikeFormState, type FormState } from "@/lib/submission";
 import type { Json } from "@/lib/database.types";
 
-export type ActionResult = { ok: true; savedAt?: string; submissionId?: string } | { ok: false; problems: string[] };
+// published: the production went live at once (a company team member or a
+// moderator). heldBack: it could have, but publishing failed, so it waits for
+// a moderator instead.
+export type ActionResult =
+  | { ok: true; savedAt?: string; submissionId?: string; published?: { slug: string }; heldBack?: boolean }
+  | { ok: false; problems: string[] };
 
 const MAX_BYTES = 200_000;
 
@@ -37,7 +44,16 @@ export async function submitProduction(state: FormState, keepDraft = false): Pro
   if (error) return { ok: false, problems: [`We couldn’t save your submission: ${error.message}`] };
 
   if (!keepDraft) await supabase.from("submission_drafts").delete().eq("user_id", userId);
-  return { ok: true, submissionId: data.id };
+
+  // Team members publish their own company's productions straight away;
+  // publish_submission() checks that and returns null for everyone else
+  const { data: canPublish } = await supabase.rpc("submission_publish_ok", { b: bundle as unknown as Json });
+  if (!canPublish || checkBundle(bundle).length) return { ok: true, submissionId: data.id };
+  const { data: productionId, error: publishError } = await supabase.rpc("publish_submission", { p_proposal_id: data.id });
+  if (publishError || !productionId) return { ok: true, submissionId: data.id, heldBack: true };
+  after(() => fillVenuePins(supabase)); // a new venue gets its map pin
+  const { data: production } = await supabase.from("productions").select("slug").eq("id", productionId).single();
+  return { ok: true, submissionId: data.id, published: { slug: production?.slug ?? "" } };
 }
 
 export async function saveDraft(state: FormState): Promise<ActionResult> {

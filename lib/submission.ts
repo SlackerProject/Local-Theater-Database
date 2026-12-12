@@ -49,7 +49,8 @@ export type FormState = {
   version: 1;
   // Set when resubmitting left-out items: they're added to this live
   // production, so the show, company and year sections don't apply.
-  existingProduction?: { id: string; label: string; hasLocation: boolean };
+  // orgId: the production's company (to know whether its team publishes it)
+  existingProduction?: { id: string; label: string; hasLocation: boolean; orgId?: string | null };
   // The submission this one fixes and resubmits (hides its "Fix and resubmit")
   resubmissionOf?: string;
   // Step 5: a poster, already uploaded to the contributor's storage folder
@@ -70,7 +71,13 @@ export type FormState = {
   credits: CreditRow[];
   // Audition details for a new production (optional)
   auditions?: AuditionDetails;
+  // "Copy From a Past Production": that production's weekly performance
+  // times, to fill in once the opening and closing dates are set
+  schedule?: { from: string; slots: ScheduleSlot[] };
 };
+
+// weekday: 0 = Sunday; time: "19:30"
+export type ScheduleSlot = { weekday: number; time: string; label: string };
 
 // defaultYear comes from the server per visit (reading the clock while
 // rendering a Client Component would freeze it at build time)

@@ -31,6 +31,7 @@ import { CastEditor, CrewEditor, type CreditEdits, type CreditOps } from "@/app/
 import { createClient } from "@/lib/supabase/client";
 import { AuditionFields } from "@/components/AuditionFields";
 import { emptyAuditionDetails } from "@/lib/auditions";
+import { CopyFromPast, slotText, type Copied } from "./CopyFromPast";
 
 // ---------------------------------------------------------------------
 // Small presentational pieces shared by the sections
@@ -164,6 +165,24 @@ function addDays(date: string, days: number) {
 
 const byDateTime = (a: Performance, b: Performance) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`);
 
+// The optional parts of a new production, listed under "Add Now or Later"
+// until opened. A part with something in it (a saved draft) starts open.
+const SECTIONS = ["times", "credits", "poster", "auditions"] as const;
+type Section = (typeof SECTIONS)[number];
+const SECTION_NAMES: Record<Section, string> = {
+  times: "Performance Times",
+  credits: "Cast and Crew",
+  poster: "Poster",
+  auditions: "Auditions",
+};
+function hasContent(s: FormState, k: Section) {
+  if (k === "times") return s.performances.length > 0 || !!s.schedule;
+  if (k === "credits") return s.credits.some((c) => c.person.trim() || (c.kind === "crew" && c.role.trim()));
+  if (k === "poster") return !!s.poster;
+  const a = s.auditions;
+  return !!a && (a.sessions.length > 0 || !!a.note.trim() || a.links.length > 0 || a.roles.length > 0);
+}
+
 // ---------------------------------------------------------------------
 // The form
 // ---------------------------------------------------------------------
@@ -173,12 +192,14 @@ export function AddProductionForm({
   venues = [],
   addingTo = false,
   fresh = false,
+  publish = { moderator: false, orgs: [] },
 }: {
   initial: FormState | null;
   defaultYear: string;
   venues?: VenueOption[]; // listed venues, for performances somewhere else
   addingTo?: boolean; // opened from a production page's "Add cast, crew, dates or a poster"
   fresh?: boolean; // opened from a company page's "+ Add a Production" (a saved draft is kept)
+  publish?: { moderator: boolean; orgs: string[] }; // who publishes straight away (moderators; team members for these companies)
 }) {
   // One row per role (older drafts held several in one Role box)
   const [state, setState] = useState<FormState>(() => {
@@ -197,9 +218,91 @@ export function AddProductionForm({
   );
   // The new submission's id once sent (drives the "Share with your cast" link)
   const [submitted, setSubmitted] = useState<string | null>(null);
+  // Published straight away (its page), or held for a moderator after all
+  const [published, setPublished] = useState<{ slug: string } | null>(null);
+  const [heldBack, setHeldBack] = useState(false);
+  // The form before "Copy From a Past Production", for Undo
+  const [beforeCopy, setBeforeCopy] = useState<{ state: FormState; open: Section[]; message: string } | null>(null);
+  // The optional sections shown so far ("Add Now or Later" opens the rest)
+  const [open, setOpen] = useState<Section[]>(() => {
+    const s = initial ?? emptyFormState(defaultYear);
+    if (s.existingProduction) return [...SECTIONS];
+    return SECTIONS.filter((k) => hasContent(s, k));
+  });
+  const openSection = (k: Section) => setOpen((o) => (o.includes(k) ? o : [...o, k]));
   const [pending, startTransition] = useTransition();
 
   const update = (fn: (s: FormState) => FormState) => setState((s) => fn(s));
+  const orgId = state.organization.choice.kind === "existing" ? state.organization.choice.match.id : null;
+  const publishes =
+    publish.moderator ||
+    (state.existingProduction
+      ? !!state.existingProduction.orgId && publish.orgs.includes(state.existingProduction.orgId)
+      : !!orgId && publish.orgs.includes(orgId));
+
+  // ----- Copy From a Past Production -----
+  function applyCopy(c: Copied) {
+    const parts = [
+      c.location && "the venue",
+      c.slots.length && `${c.slots.length} performance ${c.slots.length === 1 ? "time" : "times"}`,
+      c.crew.length && `${c.crew.length} creative team ${c.crew.length === 1 ? "member" : "members"}`,
+    ].filter(Boolean) as string[];
+    setBeforeCopy({
+      state,
+      open,
+      message: parts.length
+        ? `Copied ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]} from ${c.label}.`
+        : `${c.label} had nothing to copy.`,
+    });
+    update((s) => {
+      const crewKeys = new Set(
+        s.credits
+          .filter((r) => r.kind === "crew" && r.choice.kind === "existing")
+          .map((r) => `${r.choice.kind === "existing" ? r.choice.match.id : ""} ${r.role.trim().toLowerCase()}`),
+      );
+      const crew = c.crew.filter((r) => !crewKeys.has(`${r.choice.kind === "existing" ? r.choice.match.id : ""} ${r.role.toLowerCase()}`));
+      // Blank crew rows give way to the copied team
+      const kept = s.credits.filter((r) => r.kind === "cast" || r.role.trim() || r.person.trim());
+      return {
+        ...s,
+        ...(c.location && { location: { ...s.location, query: c.location.label, choice: { kind: "existing", match: c.location }, editing: false } }),
+        credits: [...kept.filter((r) => r.kind === "crew"), ...crew, ...kept.filter((r) => r.kind === "cast")],
+        schedule: c.slots.length ? { from: c.label, slots: c.slots } : undefined,
+      };
+    });
+    if (c.location) setAutoVenue(null);
+    if (c.slots.length) openSection("times");
+    if (c.crew.length) openSection("credits");
+  }
+
+  function undoCopy() {
+    if (!beforeCopy) return;
+    setState(beforeCopy.state);
+    setOpen(beforeCopy.open);
+    setBeforeCopy(null);
+  }
+
+  // The copied weekly times, on every matching day from opening to closing
+  function fillSchedule() {
+    const sched = state.schedule;
+    if (!sched || !state.openingDate || !state.closingDate || state.closingDate < state.openingDate) return;
+    const existing = new Set(state.performances.map((p) => `${p.date} ${p.time}`));
+    const added: Performance[] = [];
+    for (let d = state.openingDate; d <= state.closingDate && added.length < 200; d = addDays(d, 1)) {
+      const [y, m, day] = d.split("-").map(Number);
+      const weekday = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+      for (const slot of sched.slots.filter((x) => x.weekday === weekday)) {
+        if (existing.has(`${d} ${slot.time}`)) continue;
+        added.push({ id: newId(), date: d, time: slot.time, label: slot.label });
+      }
+    }
+    update((s) => ({ ...s, performances: [...s.performances, ...added].sort(byDateTime), schedule: undefined }));
+    setNotice(
+      added.length
+        ? `Added ${added.length} ${added.length === 1 ? "performance" : "performances"}.`
+        : "No performance days fall between the opening and closing dates.",
+    );
+  }
   const summary = summarize(state);
   const title = displayTitle(state);
 
@@ -225,7 +328,7 @@ export function AddProductionForm({
       const { keep, roles } = merge(s.credits);
       return { ...s, credits: [...keep, ...roles.map((role) => ({ ...emptyCredit("cast"), role }))] };
     });
-    if (added) {
+    if (added && open.includes("credits")) {
       setNotice(
         `Listed ${added} ${added === 1 ? "role" : "roles"} from ${show.label} under Cast. Press “Add person” beside each one you know; the rest stay “not cast yet”.`,
       );
@@ -328,6 +431,8 @@ export function AddProductionForm({
       // Started from a link: a draft saved earlier is for something else, so keep it
       const result = await submitProduction(state, addingTo || fresh);
       if (result.ok) {
+        setPublished(result.published ?? null);
+        setHeldBack(!!result.heldBack);
         setSubmitted(result.submissionId ?? "");
         window.scrollTo({ top: 0 });
       } else {
@@ -348,10 +453,36 @@ export function AddProductionForm({
     startTransition(async () => {
       await discardDraft();
       setState(emptyFormState(defaultYear));
+      setOpen([]);
+      setBeforeCopy(null);
       setProblems([]);
       setNotice(null);
       setSubmitted(null);
+      setPublished(null);
+      setHeldBack(false);
     });
+  }
+
+  if (submitted !== null && published) {
+    return (
+      <div className="flex max-w-[720px] flex-col gap-8">
+        <div className="callout flex flex-col gap-4" role="status">
+          <h2 className="heading">It’s Live</h2>
+          <p className="m-0 text-[28px] font-extrabold leading-[1.1] tracking-[-0.02em]">{title}</p>
+          <div className="flex flex-wrap gap-2.5">
+            {published.slug && (
+              <Link href={`/production/${published.slug}`} className={pillDark}>
+                View Production
+              </Link>
+            )}
+            <button type="button" className={pillLight} onClick={startOver}>
+              Add Another Production
+            </button>
+          </div>
+        </div>
+        {submitted && <ShareWithCast submissionId={submitted} title={title} live />}
+      </div>
+    );
   }
 
   if (submitted !== null) {
@@ -361,15 +492,16 @@ export function AddProductionForm({
           <h2 className="heading">Submitted</h2>
           <p className="m-0 text-[28px] font-extrabold leading-[1.1] tracking-[-0.02em]">{title}</p>
           <p className="m-0 text-muted">
-            Thanks! A moderator will review your submission. Once it’s approved, the production and everyone in it go
-            live, and you earn points.
+            {heldBack
+              ? "We couldn’t publish it right away, so a moderator will review it. Once it’s approved, it goes live."
+              : "Thanks! A moderator will review your submission. Once it’s approved, the production and everyone in it go live, and you earn points."}
           </p>
           <div className="flex flex-wrap gap-2.5">
             <button type="button" className={pillDark} onClick={startOver}>
-              Add another production
+              Add Another Production
             </button>
             <Link href="/submissions" className={pillLight}>
-              Your submissions
+              Your Submissions
             </Link>
           </div>
         </div>
@@ -380,6 +512,133 @@ export function AddProductionForm({
 
   // Resubmitting left-out items: they join this live production
   const live = state.existingProduction;
+
+  const performancesBlock = (
+          <div className="flex flex-col gap-2">
+            <datalist id="performance-labels">
+              <option value="Opening night" />
+              <option value="Matinee" />
+              <option value="Preview" />
+              <option value="Closing" />
+            </datalist>
+            {state.performances.map((p) =>
+              p.editing ? (
+                <div key={p.id} className="flex flex-col gap-2.5 border-b border-rule py-3.5">
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2.5">
+                    <SmallInput label="Date" type="date" value={p.date} onChange={(date) => setPerformance(p.id, { date })} />
+                    <SmallInput label="Time" type="time" value={p.time} onChange={(time) => setPerformance(p.id, { time })} />
+                    <SmallInput label="Label" optional list="performance-labels" placeholder="Matinee" value={p.label} onChange={(label) => setPerformance(p.id, { label })} />
+                  </div>
+                  {state.multiVenue && (
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[15px] font-semibold">Venue</span>
+                      <VenueSelect
+                        value={p.locationId ?? ""}
+                        venues={venues}
+                        label="Venue for this performance"
+                        emptyLabel="Same as the main venue"
+                        onChange={(locationId) => setPerformance(p.id, { locationId: locationId || undefined })}
+                        className={smallField}
+                      />
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2.5">
+                    <button
+                      type="button"
+                      className={pillDark}
+                      onClick={() =>
+                        update((s) => ({
+                          ...s,
+                          performances: s.performances.map((x) => (x.id === p.id ? { ...x, editing: false } : x)).sort(byDateTime),
+                        }))
+                      }
+                    >
+                      Done
+                    </button>
+                    <button
+                      type="button"
+                      className={pillLight}
+                      onClick={() => update((s) => ({ ...s, performances: s.performances.filter((x) => x.id !== p.id) }))}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-rule py-1">
+                  <button
+                    type="button"
+                    onClick={() => setPerformance(p.id, { editing: true })}
+                    className="flex-[1_1_180px] cursor-pointer border-0 bg-transparent p-0 text-left text-base text-ink"
+                    aria-label={`Edit performance: ${formatPerformance(p)}`}
+                  >
+                    {formatPerformance(p)}
+                  </button>
+                  {p.label && (
+                    <span className="text-sm font-semibold text-muted">{p.label}</span>
+                  )}
+                  {state.multiVenue && p.locationId && (
+                    <span className="text-sm text-muted">at {venues.find((v) => v.id === p.locationId)?.name ?? "another venue"}</span>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Remove this performance"
+                    onClick={() => update((s) => ({ ...s, performances: s.performances.filter((x) => x.id !== p.id) }))}
+                    className="flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent"
+                  >
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E5E5E" strokeWidth="2" strokeLinecap="round">
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </button>
+                </div>
+              ),
+            )}
+            {state.performances.length > 0 && (
+              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 pt-1 text-[15px]">
+                <input
+                  type="checkbox"
+                  checked={!!state.multiVenue}
+                  onChange={(e) =>
+                    update((s) => ({
+                      ...s,
+                      multiVenue: e.target.checked,
+                      // Opening the venue choice on every row makes it easy to set
+                      performances: s.performances.map((p) => ({ ...p, editing: e.target.checked ? true : p.editing })),
+                    }))
+                  }
+                  className="mt-0.5 h-5 w-5 flex-none accent-ink"
+                />
+                <span>
+                  Some performances are at a different venue{" "}
+                  <span className="text-muted">(for example, a touring show)</span>
+                </span>
+              </label>
+            )}
+            {state.schedule && (
+              <div className="flex flex-col gap-1.5 border-b border-rule pb-3.5">
+                <button
+                  type="button"
+                  className={`${pillDark} self-start`}
+                  disabled={!state.openingDate || !state.closingDate}
+                  onClick={fillSchedule}
+                >
+                  Fill In {state.schedule.slots.map(slotText).join(" · ")}
+                </button>
+                {(!state.openingDate || !state.closingDate) && (
+                  <span className="text-[15px] text-muted">Set the opening and closing dates first.</span>
+                )}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-x-5 gap-y-1">
+              <button type="button" className={linkButton} onClick={addPerformance}>
+                + Add a performance
+              </button>
+              <button type="button" className={linkButton} onClick={repeatWeekly}>
+                + Repeat weekly
+              </button>
+            </div>
+          </div>
+  );
 
   return (
     <div className="flex flex-wrap items-start gap-7">
@@ -397,6 +656,16 @@ export function AddProductionForm({
                 : "Add anyone missing from the cast or creative team, more performance dates, or a poster. Fill in only what you know; a moderator reviews it, then it’s added to this production."}
             </p>
           </section>
+        )}
+
+        {!live && fresh && orgId && !beforeCopy && <CopyFromPast orgId={orgId} onCopy={applyCopy} />}
+        {beforeCopy && (
+          <p role="status" className="callout m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{beforeCopy.message}</span>
+            <button type="button" className={linkButton} onClick={undoCopy}>
+              Undo
+            </button>
+          </p>
         )}
 
         {/* 1 · The show */}
@@ -488,7 +757,7 @@ export function AddProductionForm({
         {/* 2 · Company and location */}
         {!live?.hasLocation && (
         <section className={card} aria-labelledby="s-org">
-          <h2 id="s-org" className="heading">{live ? "Location" : "2 · Company and location"}</h2>
+          <h2 id="s-org" className="heading">{live ? "Location" : "2 · Company and Location"}</h2>
           {!live && (
           <div className="flex flex-col gap-1.5">
             <TypeAhead
@@ -634,6 +903,8 @@ export function AddProductionForm({
         </section>
         )}
 
+        {!live && !fresh && orgId && !beforeCopy && <CopyFromPast orgId={orgId} onCopy={applyCopy} />}
+
         {/* 3 · When */}
         <section className={card} aria-labelledby="s-when">
           <h2 id="s-when" className="heading">{live ? "Performances" : "3 · When"}</h2>
@@ -693,124 +964,21 @@ export function AddProductionForm({
           </>
           )}
 
-          <div className="flex flex-col gap-2">
-            {!live && <span className="font-semibold">Performances</span>}
-            <datalist id="performance-labels">
-              <option value="Opening night" />
-              <option value="Matinee" />
-              <option value="Preview" />
-              <option value="Closing" />
-            </datalist>
-            {state.performances.map((p) =>
-              p.editing ? (
-                <div key={p.id} className="flex flex-col gap-2.5 border-b border-rule py-3.5">
-                  <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2.5">
-                    <SmallInput label="Date" type="date" value={p.date} onChange={(date) => setPerformance(p.id, { date })} />
-                    <SmallInput label="Time" type="time" value={p.time} onChange={(time) => setPerformance(p.id, { time })} />
-                    <SmallInput label="Label" optional list="performance-labels" placeholder="Matinee" value={p.label} onChange={(label) => setPerformance(p.id, { label })} />
-                  </div>
-                  {state.multiVenue && (
-                    <div className="flex flex-col gap-1">
-                      <span className="text-[15px] font-semibold">Venue</span>
-                      <VenueSelect
-                        value={p.locationId ?? ""}
-                        venues={venues}
-                        label="Venue for this performance"
-                        emptyLabel="Same as the main venue"
-                        onChange={(locationId) => setPerformance(p.id, { locationId: locationId || undefined })}
-                        className={smallField}
-                      />
-                    </div>
-                  )}
-                  <div className="flex flex-wrap gap-2.5">
-                    <button
-                      type="button"
-                      className={pillDark}
-                      onClick={() =>
-                        update((s) => ({
-                          ...s,
-                          performances: s.performances.map((x) => (x.id === p.id ? { ...x, editing: false } : x)).sort(byDateTime),
-                        }))
-                      }
-                    >
-                      Done
-                    </button>
-                    <button
-                      type="button"
-                      className={pillLight}
-                      onClick={() => update((s) => ({ ...s, performances: s.performances.filter((x) => x.id !== p.id) }))}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-rule py-1">
-                  <button
-                    type="button"
-                    onClick={() => setPerformance(p.id, { editing: true })}
-                    className="flex-[1_1_180px] cursor-pointer border-0 bg-transparent p-0 text-left text-base text-ink"
-                    aria-label={`Edit performance: ${formatPerformance(p)}`}
-                  >
-                    {formatPerformance(p)}
-                  </button>
-                  {p.label && (
-                    <span className="text-sm font-semibold text-muted">{p.label}</span>
-                  )}
-                  {state.multiVenue && p.locationId && (
-                    <span className="text-sm text-muted">at {venues.find((v) => v.id === p.locationId)?.name ?? "another venue"}</span>
-                  )}
-                  <button
-                    type="button"
-                    aria-label="Remove this performance"
-                    onClick={() => update((s) => ({ ...s, performances: s.performances.filter((x) => x.id !== p.id) }))}
-                    className="flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent"
-                  >
-                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E5E5E" strokeWidth="2" strokeLinecap="round">
-                      <path d="M6 6l12 12M18 6L6 18" />
-                    </svg>
-                  </button>
-                </div>
-              ),
-            )}
-            {state.performances.length > 0 && (
-              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 pt-1 text-[15px]">
-                <input
-                  type="checkbox"
-                  checked={!!state.multiVenue}
-                  onChange={(e) =>
-                    update((s) => ({
-                      ...s,
-                      multiVenue: e.target.checked,
-                      // Opening the venue choice on every row makes it easy to set
-                      performances: s.performances.map((p) => ({ ...p, editing: e.target.checked ? true : p.editing })),
-                    }))
-                  }
-                  className="mt-0.5 h-5 w-5 flex-none accent-ink"
-                />
-                <span>
-                  Some performances are at a different venue{" "}
-                  <span className="text-muted">(for example, a touring show)</span>
-                </span>
-              </label>
-            )}
-            <div className="flex flex-wrap gap-x-5 gap-y-1">
-              <button type="button" className={linkButton} onClick={addPerformance}>
-                + Add a performance
-              </button>
-              <button type="button" className={linkButton} onClick={repeatWeekly}>
-                + Repeat weekly
-              </button>
-            </div>
-          </div>
+          {live && performancesBlock}
         </section>
 
+        {/* Performance times (new productions: an optional section) */}
+        {!live && open.includes("times") && (
+          <section className={card} aria-labelledby="s-times">
+            <h2 id="s-times" className="heading">Performance Times</h2>
+            {performancesBlock}
+          </section>
+        )}
+
         {/* Auditions (optional, new productions only): dates, details and links */}
-        {!live && (
+        {!live && open.includes("auditions") && (
           <section className={card} aria-labelledby="s-auditions">
-            <h2 id="s-auditions" className="heading">
-              Auditions <span className="text-[17px] font-normal text-muted">(optional)</span>
-            </h2>
+            <h2 id="s-auditions" className="heading">Auditions</h2>
             <AuditionFields
               value={state.auditions ?? emptyAuditionDetails()}
               onChange={(auditions) => update((s) => ({ ...s, auditions }))}
@@ -823,24 +991,53 @@ export function AddProductionForm({
           </section>
         )}
 
-        {/* 4 · Cast and crew: the same lists as a production's edit page */}
-        <section className={card} aria-labelledby="s-credits">
-          <h2 id="s-credits" className="heading">{live ? "Cast and crew" : "4 · Cast and crew"}</h2>
-          <FormCredits state={state} update={update} />
-        </section>
-        {/* 5 · Poster */}
-        {(!live || state.poster) && (
+        {/* Cast and crew: the same lists as a production's edit page */}
+        {(live || open.includes("credits")) && (
+          <section className={card} aria-labelledby="s-credits">
+            <h2 id="s-credits" className="heading">Cast and Crew</h2>
+            <FormCredits state={state} update={update} />
+          </section>
+        )}
+        {/* Poster */}
+        {(live ? !!state.poster : open.includes("poster")) && (
           <section className={card} aria-labelledby="s-poster">
             <div className="flex flex-col gap-1">
-              <h2 id="s-poster" className="heading">
-                {live ? "Poster" : "5 · Poster"} <span className="text-base font-normal text-muted">(Optional)</span>
-              </h2>
+              <h2 id="s-poster" className="heading">Poster</h2>
               <p className="m-0 text-[15px] text-muted">
                 The poster’s colors become the production page’s colors. Photos can be added on the production page once
                 it’s live.
               </p>
             </div>
             <PosterField value={state.poster ?? null} onChange={(poster) => update((s) => ({ ...s, poster }))} />
+          </section>
+        )}
+
+        {/* The rest, one tap each, now or after it's live */}
+        {!live && open.length < SECTIONS.length && (
+          <section className={card} aria-labelledby="s-more">
+            <h2 id="s-more" className="heading">Add Now or Later</h2>
+            <ul className="m-0 flex list-none flex-col p-0">
+              {SECTIONS.filter((k) => !open.includes(k)).map((k) => {
+                const roles = k === "credits" ? state.credits.filter((c) => c.kind === "cast" && c.role.trim()).length : 0;
+                return (
+                  <li key={k} className="border-b border-rule">
+                    <button
+                      type="button"
+                      onClick={() => openSection(k)}
+                      className="flex min-h-14 w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-0 text-left text-ink"
+                    >
+                      <span aria-hidden="true" className="text-[22px] font-semibold leading-none">+</span>
+                      <span className="text-[17px] font-semibold">{SECTION_NAMES[k]}</span>
+                      {roles > 0 && (
+                        <span className="text-[15px] text-muted">
+                          {roles} {roles === 1 ? "role" : "roles"} listed
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
         )}
       </div>
@@ -850,7 +1047,7 @@ export function AddProductionForm({
         aria-labelledby="s-summary"
         className="flex min-w-0 flex-[1_1_300px] flex-col gap-4 border-t-2 border-ink pt-4 lg:sticky lg:top-6"
       >
-        <h2 id="s-summary" className="subheading">My Submission</h2>
+        <h2 id="s-summary" className="subheading">{publishes ? "My Production" : "My Submission"}</h2>
         <p className="m-0 text-[28px] font-extrabold leading-[1.1] tracking-[-0.02em]">{title}</p>
         <dl className="m-0 flex flex-col">
           <SummaryRow term="Show" value={summary.show} />
@@ -863,7 +1060,9 @@ export function AddProductionForm({
           <SummaryRow term="Poster" value={summary.poster} last />
         </dl>
         <p className="m-0 text-sm text-muted">
-          A moderator reviews new submissions before they go live. You’ll earn points when it’s approved.
+          {publishes
+            ? "This goes live as soon as you publish it."
+            : "A moderator reviews new submissions before they go live. You’ll earn points when it’s approved."}
         </p>
         {problems.length > 0 && (
           <div role="alert" className="callout flex flex-col gap-1.5 text-[15px]">
@@ -886,7 +1085,7 @@ export function AddProductionForm({
           onClick={onSubmit}
           className="btn-primary w-full"
         >
-          {pending ? "Working…" : "Submit for review"}
+          {pending ? "Working…" : publishes ? "Publish" : "Submit for Review"}
         </button>
         <button
           type="button"
@@ -894,7 +1093,7 @@ export function AddProductionForm({
           onClick={onSaveDraft}
           className="btn-secondary w-full"
         >
-          Save draft
+          Save Draft
         </button>
         {(initial || notice?.startsWith("Draft saved")) && (
           <button type="button" disabled={pending} onClick={startOver} className={`${linkButton} self-center text-sm`}>

@@ -6,7 +6,8 @@ import { useId, useState } from "react";
 // (/s/<submission id> forwards to the production page once it's live),
 // plus a short invitation to claim their pages.
 // Only rendered in the browser after a submission, so window is available
-export function ShareWithCast({ submissionId, title }: { submissionId: string; title: string }) {
+// live: published already (no "until a moderator approves" line)
+export function ShareWithCast({ submissionId, title, live = false }: { submissionId: string; title: string; live?: boolean }) {
   const [copied, setCopied] = useState<"link" | "message" | null>(null);
   const textId = useId();
   const origin = window.location.origin;
@@ -31,8 +32,8 @@ export function ShareWithCast({ submissionId, title }: { submissionId: string; t
         Share with Your Cast
       </h2>
       <p className="m-0 text-muted">
-        Send this to your castmates and crew so they can claim their pages. Until a moderator approves the production, the
-        link explains it’s on its way.
+        Send this to your castmates and crew so they can claim their pages.
+        {!live && " Until a moderator approves the production, the link explains it’s on its way."}
       </p>
       <label htmlFor={textId} className="sr-only">
         Message to share

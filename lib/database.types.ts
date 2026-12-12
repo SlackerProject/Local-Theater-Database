@@ -2902,6 +2902,7 @@ export type Database = {
       }
       profile_visible: { Args: { p_user: string }; Returns: boolean }
       publish_post: { Args: { p_id: string }; Returns: number }
+      publish_submission: { Args: { p_proposal_id: string }; Returns: string }
       recent_contributions: {
         Args: { p_limit?: number; p_user: string }
         Returns: {
@@ -3128,6 +3129,7 @@ export type Database = {
         }[]
       }
       submission_earned_before: { Args: { p_changes: Json }; Returns: boolean }
+      submission_publish_ok: { Args: { b: Json }; Returns: boolean }
       submit_auditions: {
         Args: {
           p_all_genders?: boolean

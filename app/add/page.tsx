@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, hasRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { emptyCredit, emptyFormState, looksLikeFormState } from "@/lib/submission";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
@@ -49,13 +49,20 @@ async function FormForSignedInMember({ searchParams }: Pick<PageProps<"/add">, "
   const { data: venueRows } = await supabase.from("locations").select("id, name, town").order("name");
   const venues = venueRows ?? [];
   const defaultYear = new Date().toLocaleDateString("en-US", { year: "numeric", timeZone: "America/New_York" });
+  // Who publishes straight away: moderators, and team members for their companies
+  const { data: myTeams } = await supabase
+    .from("company_reps")
+    .select("organization_id")
+    .eq("user_id", user.id)
+    .eq("status", "active");
+  const publish = { moderator: hasRole(user, "moderator"), orgs: (myTeams ?? []).map((r) => r.organization_id) };
 
   // "Add cast, crew, dates or a poster" from a production page: start a
   // fresh form for that production (any saved draft is left alone)
   if (addTo) {
     const { data: p } = await supabase
       .from("productions")
-      .select("id, year, title_override, location_id, show:shows(title)")
+      .select("id, year, title_override, location_id, organization_id, show:shows(title)")
       .eq("id", addTo)
       .maybeSingle();
     if (p?.show) {
@@ -64,9 +71,10 @@ async function FormForSignedInMember({ searchParams }: Pick<PageProps<"/add">, "
         id: p.id,
         label: `${p.title_override ?? p.show.title} (${p.year})`,
         hasLocation: !!p.location_id,
+        orgId: p.organization_id,
       };
       initial.credits = [emptyCredit("crew", "c0"), emptyCredit("cast", "c1")];
-      return <AddProductionForm initial={initial} defaultYear={defaultYear} venues={venues} addingTo />;
+      return <AddProductionForm initial={initial} defaultYear={defaultYear} venues={venues} publish={publish} addingTo />;
     }
   }
 
@@ -82,7 +90,7 @@ async function FormForSignedInMember({ searchParams }: Pick<PageProps<"/add">, "
     const { data: draft } = await supabase.from("submission_drafts").select("data").eq("user_id", user.id).maybeSingle();
     const saved = draft && looksLikeFormState(draft.data) ? draft.data : null;
     if (org && saved?.organization?.choice.kind === "existing" && saved.organization.choice.match.id === org.id)
-      return <AddProductionForm initial={saved} defaultYear={defaultYear} venues={venues} />;
+      return <AddProductionForm initial={saved} defaultYear={defaultYear} venues={venues} publish={publish} />;
     if (org) {
       let venue = org.home;
       if (!venue) {
@@ -119,7 +127,7 @@ async function FormForSignedInMember({ searchParams }: Pick<PageProps<"/add">, "
           town: "",
           editing: false,
         };
-      return <AddProductionForm initial={initial} defaultYear={defaultYear} venues={venues} fresh />;
+      return <AddProductionForm initial={initial} defaultYear={defaultYear} venues={venues} publish={publish} fresh />;
     }
   }
 
@@ -130,5 +138,5 @@ async function FormForSignedInMember({ searchParams }: Pick<PageProps<"/add">, "
     .maybeSingle();
 
   const initial = draft && looksLikeFormState(draft.data) ? draft.data : null;
-  return <AddProductionForm initial={initial} defaultYear={defaultYear} venues={venues} />;
+  return <AddProductionForm initial={initial} defaultYear={defaultYear} venues={venues} publish={publish} />;
 }

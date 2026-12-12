@@ -103,9 +103,9 @@ export async function LatestUpdateBar() {
   );
 }
 
-// The three latest Updates
+// The two latest Updates (kept short so the Hotlist below stays in view)
 export async function UpdatesBox() {
-  const posts = await latestUpdates(3);
+  const posts = await latestUpdates(2);
   return (
     <section aria-label="Updates" className="flex flex-col gap-1 px-1">
       <div className="flex items-baseline justify-between gap-3">

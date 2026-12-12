@@ -13,6 +13,7 @@ const TABS = [
   { href: "/moderate/members", label: "Members" },
   { href: "/moderate/changes", label: "Recent changes" },
   { href: "/moderate/bugs", label: "Feedback" },
+  { href: "/moderate/comments", label: "Comments" },
   { href: "/moderate/stats", label: "Stats" },
   { href: "/moderate/duplicates", label: "Data" },
   { href: "/awards/add", label: "Awards" },
@@ -32,7 +33,7 @@ const badge = (n: number, what: string, red = false) => (
 export async function ModerationNav({ current }: { current: Href }) {
   const supabase = await createClient();
   const inData = DATA.some((d) => d.href === current);
-  const [{ count }, { data: waiting }, { count: suggestions }] = await Promise.all([
+  const [{ count }, { data: waiting }, { count: suggestions }, { count: heldComments }] = await Promise.all([
     supabase.from("bug_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
     supabase.rpc("moderation_pending_count"),
     inData
@@ -44,6 +45,7 @@ export async function ModerationNav({ current }: { current: Href }) {
           .is("credit_id", null)
           .eq("credit_check_dismissed", false)
       : Promise.resolve({ count: 0 }),
+    supabase.from("post_comments").select("id", { count: "exact", head: true }).eq("status", "held"),
   ]);
   const tab = (active: boolean) =>
     `link-quiet -mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 text-[15px] font-semibold ${active ? "border-ink" : "border-transparent text-muted"}`;
@@ -58,6 +60,7 @@ export async function ModerationNav({ current }: { current: Href }) {
               {t.label}
               {t.href === "/moderate" && !!waiting && badge(waiting, "waiting", true)}
               {t.href === "/moderate/bugs" && !!count && badge(count, "open")}
+              {t.href === "/moderate/comments" && !!heldComments && badge(heldComments, "waiting", true)}
             </Link>
           );
         })}

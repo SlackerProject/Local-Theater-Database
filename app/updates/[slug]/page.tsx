@@ -8,6 +8,7 @@ import { POST_BODY, renderPost } from "@/lib/markdown";
 import { postDate } from "@/lib/updates";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { ReadMarker } from "./ReadMarker";
+import { Comments } from "./Comments";
 
 export async function generateMetadata({ params }: PageProps<"/updates/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -34,7 +35,7 @@ export default function PostPage({ params }: PageProps<"/updates/[slug]">) {
 async function Post({ params }: Pick<PageProps<"/updates/[slug]">, "params">) {
   const { slug } = await params;
   const [user, supabase] = await Promise.all([getCurrentUser(), createClient()]);
-  const { data: post } = await supabase.from("posts").select("id, slug, title, summary, body, status, published_at").eq("slug", slug).maybeSingle();
+  const { data: post } = await supabase.from("posts").select("id, slug, title, summary, body, status, published_at, created_by, comments_open").eq("slug", slug).maybeSingle();
   if (!post) notFound();
   const isAdmin = hasRole(user, "moderator");
 
@@ -59,6 +60,7 @@ async function Post({ params }: Pick<PageProps<"/updates/[slug]">, "params">) {
       </div>
       <div className={POST_BODY}>{renderPost(post.body)}</div>
       {user && post.status === "published" && <ReadMarker postId={post.id} />}
+      {post.status === "published" && <Comments post={post} user={user} />}
     </article>
   );
 }

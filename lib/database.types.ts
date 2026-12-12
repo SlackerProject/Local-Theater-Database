@@ -1941,9 +1941,66 @@ export type Database = {
           },
         ]
       }
+      post_comments: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          moderated_at: string | null
+          moderated_by: string | null
+          post_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: string
+          moderated_at?: string | null
+          moderated_by?: string | null
+          post_id: string
+          status?: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          moderated_at?: string | null
+          moderated_by?: string | null
+          post_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_comments_moderated_by_fkey"
+            columns: ["moderated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_comments_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       posts: {
         Row: {
           body: string
+          comments_open: boolean
           created_at: string
           created_by: string | null
           id: string
@@ -1958,6 +2015,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           body?: string
+          comments_open?: boolean
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1971,6 +2029,7 @@ export type Database = {
         }
         Update: {
           body?: string
+          comments_open?: boolean
           created_at?: string
           created_by?: string | null
           id?: string
@@ -2493,6 +2552,10 @@ export type Database = {
         Returns: string
       }
       add_crew_positions: { Args: { p_names: string[] }; Returns: number }
+      add_post_comment: {
+        Args: { p_body: string; p_post_id: string }
+        Returns: string
+      }
       allow_distinct_person: { Args: { p_name: string }; Returns: undefined }
       answer_company_rep_invite: {
         Args: { p_accept: boolean; p_id: string }
@@ -2633,6 +2696,7 @@ export type Database = {
         Returns: undefined
       }
       delete_award_ceremony: { Args: { p_id: string }; Returns: undefined }
+      delete_own_post_comment: { Args: { p_id: string }; Returns: undefined }
       deletion_blockers: {
         Args: { p_id: string; p_table: string }
         Returns: {
@@ -2784,6 +2848,10 @@ export type Database = {
       miles_between: {
         Args: { lat1: number; lat2: number; lng1: number; lng2: number }
         Returns: number
+      }
+      moderate_post_comment: {
+        Args: { p_action: string; p_id: string }
+        Returns: undefined
       }
       moderation_pending_count: {
         Args: Record<PropertyKey, never>
@@ -3105,6 +3173,10 @@ export type Database = {
           p_role: Database["public"]["Enums"]["user_role"]
           p_user: string
         }
+        Returns: undefined
+      }
+      set_post_comments_open: {
+        Args: { p_open: boolean; p_post_id: string }
         Returns: undefined
       }
       set_venue_pin: {

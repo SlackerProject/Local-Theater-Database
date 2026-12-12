@@ -44,3 +44,46 @@ export async function markUpdateRead(postId: string): Promise<void> {
   if (!data.user) return;
   await supabase.rpc("mark_update_read", { p_post_id: postId });
 }
+
+// Comments. The database checks who may do what, holds first comments for
+// approval and limits how fast anyone can post.
+
+export async function addComment(
+  postId: string,
+  body: string,
+  trap: { website: string; openedAt: number },
+): Promise<Result<{ status: "published" | "held" }>> {
+  // Bots fill every field and post at once; people don't
+  if (trap.website) return { ok: true, status: "held" };
+  if (Date.now() - trap.openedAt < 3000) return { ok: false, error: "Please take a moment before posting." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("add_post_comment", { p_post_id: postId, p_body: body });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/updates", "layout");
+  return { ok: true, status: data === "published" ? "published" : "held" };
+}
+
+export async function deleteOwnComment(id: string): Promise<Result> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_own_post_comment", { p_id: id });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/updates", "layout");
+  return { ok: true };
+}
+
+export async function moderateComment(id: string, action: "approve" | "remove"): Promise<Result> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("moderate_post_comment", { p_id: id, p_action: action });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/updates", "layout");
+  revalidatePath("/moderate/comments");
+  return { ok: true };
+}
+
+export async function setCommentsOpen(postId: string, open: boolean): Promise<Result> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_post_comments_open", { p_post_id: postId, p_open: open });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/updates", "layout");
+  return { ok: true };
+}

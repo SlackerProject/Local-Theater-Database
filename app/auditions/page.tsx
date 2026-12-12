@@ -125,7 +125,7 @@ async function Finder({ searchParams }: Pick<PageProps<"/auditions">, "searchPar
       next: a,
       count: 1,
       roles,
-      fits: me ? fittingRoles(roles, me, p.audition_all_genders).map((i) => roles[i].name) : [],
+      fits: me ? fittingRoles(roles, me).map((i) => roles[i].name) : [],
       miles: home && where ? milesBetween(home, where) : null,
       following: !!p.organization && followed.has(p.organization.id),
       full: isFullBreakdown(roles, showSings(p.show.type)),

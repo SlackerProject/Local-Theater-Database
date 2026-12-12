@@ -421,27 +421,9 @@ function FieldRow({
   }, [autoOpen, inputId]);
 
   function done() {
-    // Multi-line boxes keep their line breaks (one ticket price per line,
-    // paragraphs in an About); everything else is one tidy line
-    const raw =
-      field.input === "longtext"
-        ? draft
-            .split("\n")
-            .map((l) => l.trim().replace(/\s+/g, " "))
-            .join("\n")
-            .replace(/\n{3,}/g, "\n\n")
-            .trim()
-        : draft.trim().replace(/\s+/g, " ");
-    let v: FieldValue = raw === "" ? null : raw;
-    setProblem("");
-    if (field.input === "number" && raw !== "") v = Number(raw);
-    if (field.input === "state") v = "MA";
-    if (field.input === "town" && raw) {
-      const town = maTown(raw);
-      if (!town) return setProblem("That isn’t a Massachusetts city or town. Check the spelling; villages belong to their town (East Walpole is in Walpole).");
-      v = town;
-    }
-    if (field.input === "zip" && raw && !/^\d{5}(-\d{4})?$/.test(raw)) return setProblem("The ZIP code should be 5 digits, like 02081.");
+    const { value: v, problem: found } = cleanFieldValue(field, draft);
+    setProblem(found);
+    if (found) return;
     if (field.required && v === null) return;
     onChange(v, field.input === "company" || field.input === "venue" ? draftLabel : undefined);
     setEditing(false);
@@ -518,7 +500,36 @@ function FieldRow({
   );
 }
 
-function FieldInputBox({
+// A typed value tidied for saving, or a problem to show beside the box.
+// Multi-line boxes keep their line breaks (one ticket price per line,
+// paragraphs in an About); everything else is one tidy line.
+export function cleanFieldValue(field: FieldDef, draft: string): { value: FieldValue; problem: string } {
+  const raw =
+    field.input === "longtext"
+      ? draft
+          .split("\n")
+          .map((l) => l.trim().replace(/\s+/g, " "))
+          .join("\n")
+          .replace(/\n{3,}/g, "\n\n")
+          .trim()
+      : draft.trim().replace(/\s+/g, " ");
+  let v: FieldValue = raw === "" ? null : raw;
+  if (field.input === "number" && raw !== "") v = Number(raw);
+  if (field.input === "state") v = "MA";
+  if (field.input === "town" && raw) {
+    const town = maTown(raw);
+    if (!town)
+      return {
+        value: null,
+        problem: "That isn’t a Massachusetts city or town. Check the spelling; villages belong to their town (East Walpole is in Walpole).",
+      };
+    v = town;
+  }
+  if (field.input === "zip" && raw && !/^\d{5}(-\d{4})?$/.test(raw)) return { value: null, problem: "The ZIP code should be 5 digits, like 02081." };
+  return { value: v, problem: "" };
+}
+
+export function FieldInputBox({
   field,
   id,
   value,

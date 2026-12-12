@@ -20,6 +20,8 @@ import { currentTime, localDate, localDay, localTime } from "@/lib/calendar";
 import { AWARD_SELECT, sortAwards, type AwardRow } from "@/lib/awards";
 import { AwardList } from "@/components/AwardList";
 import { RemindMe, WantToSee } from "./CompanyActions";
+import { Panel, type PanelEditing } from "./PanelEdit";
+import { FIELDS, type FieldValue } from "@/lib/corrections";
 
 // Browser tab and shared links: "Company · Town · Local Theater Database"
 export async function generateMetadata({
@@ -181,7 +183,7 @@ async function Company({
   const { data: org } = await supabase
     .from("organizations")
     .select(
-      `id, name, town, state, website_url, founded_year, description, is_nonprofit, ticket_price, ticket_prices, pass_price, pass_shows,
+      `id, name, town, state, website_url, home_location_id, founded_year, description, is_nonprofit, ticket_price, ticket_prices, pass_price, pass_shows,
        audition_info_url, tickets_url, short_name, season_start_month, season_end_month,
        musicals_per_season, plays_per_season, other_per_season,
        facebook_url, instagram_url, youtube_url, membership_url, volunteer_url, newsletter_url, donate_url,
@@ -360,16 +362,36 @@ async function Company({
       )}`
     : "";
   const box = "flex flex-col gap-1.5 rounded-lg bg-soft p-4";
-  const boxLabel =
-    "m-0 text-[12px] font-bold uppercase tracking-[0.06em] text-muted";
+
+  // The company's team and moderators edit each panel right here (their
+  // changes publish at once); everyone else uses the Edit page
+  const canEdit = hasRole(user, "moderator") || myRep?.status === "active";
+  const orgValues = org as unknown as Record<string, FieldValue | boolean>;
+  const editing = (title: string, keys: string[], labels?: Record<string, string>): PanelEditing | null =>
+    canEdit
+      ? {
+          table: "organizations",
+          id: org.id,
+          pagePath: path,
+          title,
+          fields: keys.map((k) => FIELDS.organizations.find((f) => f.key === k)!),
+          values: Object.fromEntries(keys.map((k) => [k, orgValues[k] ?? null])),
+          labels,
+        }
+      : null;
   const PAST_SHOWN = 10;
 
   // The side column: venue, tickets, season, auditions, get involved
   const aside = (
     <aside className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-      {venue && (
-        <section className={box}>
-          <h2 className={boxLabel}>Primary venue</h2>
+      <Panel
+        heading="Primary venue"
+        className={box}
+        empty={!venue}
+        edit={editing("Primary Venue", ["home_location_id"], venue ? { home_location_id: venue.name } : undefined)}
+      >
+        {venue && (
+          <>
           <Link
             href={`/venue/${venue.slug}`}
             className="text-[18px] font-bold leading-tight"
@@ -420,16 +442,20 @@ async function Company({
               />
             </Link>
           )}
-        </section>
-      )}
+          </>
+        )}
+      </Panel>
 
-      {(hasTickets || season) && (
+      {(hasTickets || season || canEdit) && (
         <div
-          className={`grid gap-4 lg:grid-cols-1 ${hasTickets && season ? "grid-cols-2" : ""}`}
+          className={`grid gap-4 lg:grid-cols-1 ${(hasTickets || canEdit) && (season || canEdit) ? "grid-cols-2" : ""}`}
         >
-          {hasTickets && (
-            <section className={box}>
-              <h2 className={boxLabel}>Tickets</h2>
+            <Panel
+              heading="Tickets"
+              className={box}
+              empty={!hasTickets}
+              edit={editing("Tickets", ["ticket_prices", "ticket_price", "pass_price", "pass_shows", "tickets_url"])}
+            >
               {/* The company's own price list, or else the one typical price */}
               {prices.length > 0 ? (
                 <span className="flex flex-col text-[15px]">
@@ -471,25 +497,33 @@ async function Company({
                   Buy tickets ↗
                 </a>
               )}
-            </section>
-          )}
-          {season && (
-            <section className={box}>
-              <h2 className={boxLabel}>Season</h2>
-              {season.main && <span>{season.main}</span>}
-              {season.mix && (
+            </Panel>
+            <Panel
+              heading="Season"
+              className={box}
+              empty={!season}
+              edit={editing("Season", [
+                "season_start_month",
+                "season_end_month",
+                "musicals_per_season",
+                "plays_per_season",
+                "other_per_season",
+              ])}
+            >
+              {season?.main && <span>{season.main}</span>}
+              {season?.mix && (
                 <span className="text-[14px] text-muted">{season.mix}</span>
               )}
-            </section>
-          )}
+            </Panel>
         </div>
       )}
 
-      {(auditions.length > 0 || org.audition_info_url) && (
-        <section className="flex flex-col gap-2 rounded-lg border border-rule p-4">
-          <h2 className={boxLabel}>
-            {auditions.length > 0 ? "Auditions open" : "Auditions"}
-          </h2>
+      <Panel
+        heading={auditions.length > 0 ? "Auditions open" : "Auditions"}
+        className="flex flex-col gap-2 rounded-lg border border-rule p-4"
+        empty={!auditions.length && !org.audition_info_url}
+        edit={editing("Audition Details Link", ["audition_info_url"])}
+      >
           {auditions.length > 0 && (
             <ul className="m-0 flex list-none flex-col gap-3 p-0">
               {auditions.map(({ p, next: a, more }) => (
@@ -533,12 +567,14 @@ async function Company({
               General audition details ↗
             </a>
           )}
-        </section>
-      )}
+      </Panel>
 
-      {involved.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className={boxLabel}>Get involved</h2>
+      <Panel
+        heading="Get involved"
+        className="flex flex-col gap-2"
+        empty={!involved.length}
+        edit={editing("Get Involved Links", ["membership_url", "volunteer_url", "newsletter_url", "donate_url"])}
+      >
           <div className="flex flex-wrap gap-2">
             {involved.map((g) => (
               <a
@@ -552,8 +588,7 @@ async function Company({
               </a>
             ))}
           </div>
-        </section>
-      )}
+      </Panel>
     </aside>
   );
 
@@ -601,6 +636,12 @@ async function Company({
               .filter(Boolean)
               .join(" · ")}
           </p>
+        )}
+        {canEdit && (
+          <Panel
+            className="flex flex-col gap-1"
+            edit={editing("Name and Details", ["name", "short_name", "town", "founded_year", "is_nonprofit"])}
+          />
         )}
       </section>
 
@@ -687,11 +728,17 @@ async function Company({
                 signedIn={!!user}
               />
             </div>
-            {org.description && (
-              <p className="m-0 max-w-[620px] whitespace-pre-line">
-                {org.description}
-              </p>
-            )}
+            <Panel
+              className="flex flex-col gap-1"
+              empty={!org.description}
+              edit={editing("About and Links", ["description", "website_url", "facebook_url", "instagram_url", "youtube_url"])}
+            >
+              {org.description && (
+                <p className="m-0 max-w-[620px] whitespace-pre-line">
+                  {org.description}
+                </p>
+              )}
+            </Panel>
           </section>
 
           {/* Upcoming, each with Want to see and Tickets */}

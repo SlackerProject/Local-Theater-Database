@@ -36,7 +36,7 @@ export const LEVELS: Level[] = (
 
 export const METALS: { metal: Metal; name: string; ladder: string }[] = [
   { metal: "bronze", name: "Bronze", ladder: "Levels I, II, III at 10 / 25 / 50 pts" },
-  { metal: "silver", name: "Silver", ladder: "Levels I, II, III at 100 / 150 / 225 pts" },
+  { metal: "silver", name: "Silver", ladder: "Levels I, II, III at 100 / 150 / 225 pts · Unlocks Trusted Editor" },
   { metal: "gold", name: "Gold", ladder: "Levels I, II, III at 300 / 400 / 550 pts" },
   { metal: "platinum", name: "Platinum", ladder: "Levels I, II, III at 750 / 1,000 / 1,300 pts" },
   { metal: "diamond", name: "Diamond", ladder: "The summit at 2,000 pts" },

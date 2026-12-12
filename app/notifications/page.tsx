@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TrustedNotice } from "@/components/TrustedNotice";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -43,7 +44,7 @@ async function Notifications() {
   if (!user) redirect("/signin?next=/notifications");
 
   const supabase = await createClient();
-  const [{ data: rows }, { data: page }, { data: news }, { data: siteUpdates }, { data: replies }, { data: alerts }, { data: teamNotices }] = await Promise.all([
+  const [{ data: rows }, { data: page }, { data: news }, { data: siteUpdates }, { data: replies }, { data: alerts }, { data: teamNotices }, { data: trustNotices }] = await Promise.all([
     supabase
       .from("notifications")
       .select("id, status, resolution, dispute_note, created_at, revision:revisions(id, entity_table, entity_id, action, before, after, changed_by, changed_at)")
@@ -90,6 +91,13 @@ async function Notifications() {
       .in("kind", ["company_rep_approved", "company_rep_declined", "company_rep_invited", "company_rep_check"])
       .order("created_at", { ascending: false })
       .limit(20),
+    supabase
+      .from("notifications")
+      .select("id, status, created_at")
+      .eq("user_id", user.id)
+      .eq("kind", "became_trusted")
+      .order("created_at", { ascending: false })
+      .limit(1),
   ]);
   // One entry per piece of feedback (the newest notification for it)
   const feedback = [...new Map((replies ?? []).filter((n) => n.feedback).map((n) => [n.feedback!.id, n] as const)).values()];
@@ -151,6 +159,23 @@ async function Notifications() {
 
   return (
     <>
+      {!!trustNotices?.length && (
+        <section className="flex flex-col gap-3">
+          <h2 className="heading">Your Level</h2>
+          <ul className="m-0 flex list-none flex-col border-t border-rule p-0">
+            {trustNotices.map((n) => (
+              <li key={n.id} className="flex gap-3 border-b border-rule py-4">
+                <span aria-hidden="true" className={`mt-2 h-2.5 w-2.5 flex-none rounded-full ${n.status === "unread" ? "bg-ink" : "bg-transparent"}`} />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <TrustedNotice id={n.id} unread={n.status === "unread"} />
+                  <span className="text-sm text-muted">{formatWhen(n.created_at)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {team.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="heading">Your Companies</h2>

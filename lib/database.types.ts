@@ -2130,6 +2130,7 @@ export type Database = {
       profiles: {
         Row: {
           age_confirmed_at: string
+          auto_trust_blocked: boolean
           banned_at: string | null
           banned_by: string | null
           banned_reason: string | null
@@ -2147,6 +2148,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           age_confirmed_at: string
+          auto_trust_blocked?: boolean
           banned_at?: string | null
           banned_by?: string | null
           banned_reason?: string | null
@@ -2163,6 +2165,7 @@ export type Database = {
         }
         Update: {
           age_confirmed_at?: string
+          auto_trust_blocked?: boolean
           banned_at?: string | null
           banned_by?: string | null
           banned_reason?: string | null
@@ -2548,6 +2551,7 @@ export type Database = {
         Args: { p_production: string }
         Returns: Record<string, unknown>
       }
+      auto_trust: { Args: { p_user: string }; Returns: boolean }
       bulk_import_add: {
         Args: {
           p_id: string

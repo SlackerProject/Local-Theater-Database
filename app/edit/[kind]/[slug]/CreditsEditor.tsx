@@ -275,6 +275,7 @@ function PeopleList({
   canConvert?: boolean; // moderators: "Convert to young performer"
 }) {
   const [open, setOpen] = useState<{ key: string; what: "more" | "replace" | "convert" } | null>(null);
+  const [converted, setConverted] = useState("");
   const groups = groupCredits(kind, credits, edits.added);
   const pendingNew = pendingNewOf(edits.added);
   const roleWord = kind === "cast" ? "role" : "position";
@@ -282,6 +283,12 @@ function PeopleList({
   if (!groups.length) return <p className="m-0 px-2 py-3 text-muted">No one listed yet.</p>;
 
   return (
+    <>
+    {converted && (
+      <p role="status" className="callout m-0 mb-2 text-[15px]">
+        <strong>Saved.</strong> {converted} is now listed as a young performer.
+      </p>
+    )}
     <ul className="m-0 flex list-none flex-col p-0">
       {groups.map((g) => {
         const live = g.lines.filter((l) => !edits.removed.has(l.id));
@@ -308,6 +315,10 @@ function PeopleList({
                 creditIds={live.filter((l) => l.kind === "cast").map((l) => l.id)}
                 name={g.name}
                 onClose={() => setOpen(null)}
+                onDone={() => {
+                  setConverted(g.name);
+                  setOpen(null);
+                }}
               />
             ) : open?.key === g.key && open.what === "replace" ? (
               <ReplacePerson
@@ -407,6 +418,7 @@ function PeopleList({
         );
       })}
     </ul>
+    </>
   );
 }
 
@@ -960,7 +972,7 @@ function AddLines({
 // Moderators: turn a named cast member into a young performer. Shows what
 // will be removed first; the change happens at once (not on Save).
 // ---------------------------------------------------------------------
-function ConvertPanel({ creditIds, name, onClose }: { creditIds: string[]; name: string; onClose: () => void }) {
+function ConvertPanel({ creditIds, name, onClose, onDone }: { creditIds: string[]; name: string; onClose: () => void; onDone: () => void }) {
   const router = useRouter();
   const [preview, setPreview] = useState<YoungPreview | null>(null);
   const [problem, setProblem] = useState("");
@@ -1015,12 +1027,12 @@ function ConvertPanel({ creditIds, name, onClose }: { creditIds: string[]; name:
             const r = await convertToYoungPerformer(creditIds, window.location.pathname);
             setBusy(false);
             if (!r.ok) return setProblem(r.error ?? "That didn’t work.");
-            onClose();
+            onDone();
             router.refresh();
           }}
           className="btn-primary min-h-10 px-4 text-[15px]"
         >
-          {busy ? "Converting…" : "Convert"}
+          {busy ? "Saving…" : "Convert and Save"}
         </button>
         <button type="button" onClick={onClose} className={small}>
           Cancel

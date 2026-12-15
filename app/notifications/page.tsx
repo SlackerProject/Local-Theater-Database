@@ -44,7 +44,7 @@ async function Notifications() {
   if (!user) redirect("/signin?next=/notifications");
 
   const supabase = await createClient();
-  const [{ data: rows }, { data: page }, { data: news }, { data: siteUpdates }, { data: replies }, { data: alerts }, { data: teamNotices }, { data: trustNotices }] = await Promise.all([
+  const [{ data: rows }, { data: page }, { data: news }, { data: siteUpdates }, { data: replies }, { data: alerts }, { data: teamNotices }, { data: trustNotices }, { data: commentNotices }] = await Promise.all([
     supabase
       .from("notifications")
       .select("id, status, resolution, dispute_note, created_at, revision:revisions(id, entity_table, entity_id, action, before, after, changed_by, changed_at)")
@@ -98,6 +98,15 @@ async function Notifications() {
       .eq("kind", "became_trusted")
       .order("created_at", { ascending: false })
       .limit(1),
+    supabase
+      .from("notifications")
+      .select(
+        "id, status, created_at, post:posts(slug, title), comment:post_comments(body, status, author:profiles!post_comments_author_id_fkey(display_name))",
+      )
+      .eq("user_id", user.id)
+      .eq("kind", "update_comment")
+      .order("created_at", { ascending: false })
+      .limit(30),
   ]);
   // One entry per piece of feedback (the newest notification for it)
   const feedback = [...new Map((replies ?? []).filter((n) => n.feedback).map((n) => [n.feedback!.id, n] as const)).values()];
@@ -109,6 +118,7 @@ async function Notifications() {
         .order("created_at")
     : { data: [] };
   const updates = (siteUpdates ?? []).filter((n) => n.post);
+  const newComments = (commentNotices ?? []).filter((n) => n.post && n.comment);
   const ctx = await announcementContext(
     supabase,
     user.id,
@@ -204,6 +214,31 @@ async function Notifications() {
                 </li>
               );
             })}
+          </ul>
+        </section>
+      )}
+
+      {newComments.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="heading">Comments on Updates</h2>
+          <ul className="m-0 flex list-none flex-col border-t border-rule p-0">
+            {newComments.map((n) => (
+              <li key={n.id} className="flex gap-3 border-b border-rule py-4">
+                <span aria-hidden="true" className={`mt-2 h-2.5 w-2.5 flex-none rounded-full ${n.status === "unread" ? "bg-ink" : "bg-transparent"}`} />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <SiteUpdateNotice
+                    id={n.id}
+                    slug={n.post!.slug}
+                    title={n.post!.title}
+                    hash="#comments"
+                    lead={`${n.comment!.author?.display_name ?? "A member"} commented on`}
+                    summary={`${n.comment!.status === "held" ? "Waiting for approval · " : ""}“${n.comment!.body.length > 160 ? `${n.comment!.body.slice(0, 160)}…` : n.comment!.body}”`}
+                    unread={n.status === "unread"}
+                  />
+                  <span className="text-sm text-muted">{formatWhen(n.created_at)}</span>
+                </div>
+              </li>
+            ))}
           </ul>
         </section>
       )}

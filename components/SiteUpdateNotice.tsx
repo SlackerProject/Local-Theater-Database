@@ -7,7 +7,23 @@ import { dismissNotification } from "@/app/follow-actions";
 
 // "New update: {title}" in notifications and on the home page; opening the
 // post or pressing Dismiss clears it
-export function SiteUpdateNotice({ id, slug, title, summary, unread }: { id: string; slug: string; title: string; summary: string; unread: boolean }) {
+export function SiteUpdateNotice({
+  id,
+  slug,
+  title,
+  summary,
+  unread,
+  lead = "New update:",
+  hash = "",
+}: {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  unread: boolean;
+  lead?: string;
+  hash?: string;
+}) {
   const router = useRouter();
   const [gone, setGone] = useState(false);
   const [pending, start] = useTransition();
@@ -15,8 +31,8 @@ export function SiteUpdateNotice({ id, slug, title, summary, unread }: { id: str
   return (
     <div className={`flex flex-col gap-1.5 ${unread ? "" : "text-muted"}`}>
       <span>
-        New update:{" "}
-        <Link href={`/updates/${slug}`} className="font-bold">
+        {lead}{" "}
+        <Link href={`/updates/${slug}${hash}`} className="font-bold">
           {title}
         </Link>
       </span>

@@ -1382,6 +1382,7 @@ export type Database = {
           audition_id: string | null
           award_entry_id: string | null
           bug_report_id: string | null
+          comment_id: string | null
           company_rep_id: string | null
           created_at: string
           credit_id: string | null
@@ -1403,6 +1404,7 @@ export type Database = {
           audition_id?: string | null
           award_entry_id?: string | null
           bug_report_id?: string | null
+          comment_id?: string | null
           company_rep_id?: string | null
           created_at?: string
           credit_id?: string | null
@@ -1423,6 +1425,7 @@ export type Database = {
           audition_id?: string | null
           award_entry_id?: string | null
           bug_report_id?: string | null
+          comment_id?: string | null
           company_rep_id?: string | null
           created_at?: string
           credit_id?: string | null
@@ -1459,6 +1462,13 @@ export type Database = {
             columns: ["bug_report_id"]
             isOneToOne: false
             referencedRelation: "bug_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "post_comments"
             referencedColumns: ["id"]
           },
           {
@@ -1993,6 +2003,40 @@ export type Database = {
             columns: ["post_id"]
             isOneToOne: false
             referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      post_likes: {
+        Row: {
+          created_at: string
+          post_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          post_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          post_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_likes_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_likes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -3230,6 +3274,7 @@ export type Database = {
         Args: { p_reason: string; p_user: string }
         Returns: number
       }
+      toggle_post_like: { Args: { p_post_id: string }; Returns: boolean }
       unaccent: { Args: { "": string }; Returns: string }
       unique_slug: {
         Args: { p_table: string; p_text: string }

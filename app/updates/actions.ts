@@ -87,3 +87,12 @@ export async function setCommentsOpen(postId: string, open: boolean): Promise<Re
   revalidatePath("/updates", "layout");
   return { ok: true };
 }
+
+// Like or unlike an update
+export async function togglePostLike(postId: string): Promise<Result<{ liked: boolean }>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("toggle_post_like", { p_post_id: postId });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/updates", "layout");
+  return { ok: true, liked: !!data };
+}

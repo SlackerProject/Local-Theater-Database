@@ -9,6 +9,7 @@ import { postDate } from "@/lib/updates";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { ReadMarker } from "./ReadMarker";
 import { Comments } from "./Comments";
+import { LikeButton } from "./LikeButton";
 
 export async function generateMetadata({ params }: PageProps<"/updates/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -38,6 +39,7 @@ async function Post({ params }: Pick<PageProps<"/updates/[slug]">, "params">) {
   const { data: post } = await supabase.from("posts").select("id, slug, title, summary, body, status, published_at, created_by, comments_open").eq("slug", slug).maybeSingle();
   if (!post) notFound();
   const isAdmin = hasRole(user, "moderator");
+  const { data: likes } = await supabase.from("post_likes").select("user_id").eq("post_id", post.id);
 
   return (
     <article className="flex max-w-[680px] flex-col gap-6">
@@ -60,6 +62,15 @@ async function Post({ params }: Pick<PageProps<"/updates/[slug]">, "params">) {
       </div>
       <div className={POST_BODY}>{renderPost(post.body)}</div>
       {user && post.status === "published" && <ReadMarker postId={post.id} />}
+      {post.status === "published" && (
+        <LikeButton
+          postId={post.id}
+          slug={post.slug}
+          count={likes?.length ?? 0}
+          liked={!!user && !!likes?.some((l) => l.user_id === user.id)}
+          signedIn={!!user}
+        />
+      )}
       {post.status === "published" && <Comments post={post} user={user} />}
     </article>
   );

@@ -1,5 +1,5 @@
 // Shows with more than one stage version (Pride and Prejudice by Hamill or
-// by Jory) are told apart by shows.version, shown as "Hamill version".
+// by Munsil) are told apart by shows.version, shown as "Hamill version".
 
 // What someone typed, tidied: "Hamill version" and "Hamill" are the same
 export function cleanVersion(raw: string | null | undefined): string {

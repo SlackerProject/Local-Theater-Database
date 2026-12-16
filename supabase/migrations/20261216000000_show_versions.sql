@@ -2,7 +2,7 @@
 -- Local Theater Database: show versions
 --
 --   Some titles have more than one stage version: Pride and Prejudice by
---   Kate Hamill or by Jon Jory, The Diary of Anne Frank by Goodrich and
+--   Kate Hamill or by Munsil, The Diary of Anne Frank by Goodrich and
 --   Hackett or Wendy Kesselman's. Each is its own show, and shows.version
 --   tells them apart ("Hamill", shown as "Hamill version"). Most shows
 --   leave it blank.

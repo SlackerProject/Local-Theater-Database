@@ -165,7 +165,7 @@ function SameTitleVersions({
       {other && (
         <SmallInput
           label={`Version of the “${other.label}” already listed`}
-          placeholder="e.g. Jory"
+          placeholder="e.g. Munsil"
           value={otherVersion}
           onChange={(v) => onChange({ otherVersion: v })}
         />

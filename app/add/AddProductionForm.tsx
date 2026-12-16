@@ -2,7 +2,7 @@
 
 import { VenueSelect, type VenueOption } from "@/components/VenueSelect";
 import Link from "next/link";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import {
   SHOW_TYPES,
   buildBundle,
@@ -20,7 +20,8 @@ import {
   type ShowType,
 } from "@/lib/submission";
 import { discardDraft, saveDraft, submitProduction } from "./actions";
-import { NewPill, PickedLine, TypeAhead } from "./TypeAhead";
+import { NewPill, PickedLine, TypeAhead, lookup } from "./TypeAhead";
+import { versionLabel } from "@/lib/show-version";
 import { PosterField } from "@/components/uploads/UploadPanels";
 import { ShareWithCast } from "@/components/ShareWithCast";
 import { TownPicker } from "@/components/TownPicker";
@@ -105,6 +106,70 @@ function TownField({ value, onChange }: { value: string; onChange: (town: string
         City or town
       </label>
       <TownPicker id={id} value={value} onChange={onChange} className={smallField} />
+    </div>
+  );
+}
+
+// A new show whose title is already on the site: the version tells them
+// apart, and the one already listed gets its version too if it has none
+function SameTitleVersions({
+  title,
+  version,
+  otherId,
+  otherVersion,
+  onChange,
+}: {
+  title: string;
+  version: string;
+  otherId?: string;
+  otherVersion: string;
+  onChange: (v: { version?: string; otherId?: string; otherVersion?: string }) => void;
+}) {
+  const [same, setSame] = useState<{ id: string; label: string; versioned: boolean }[]>([]);
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(
+      () =>
+        lookup("shows", title).then((matches) => {
+          if (!live) return;
+          setSame(
+            matches
+              .filter((m) => m.label.trim().toLowerCase() === title.trim().toLowerCase())
+              .map((m) => ({ id: m.id, label: m.label, versioned: m.detail?.split(" · ").some((d) => d.endsWith(" version")) ?? false })),
+          );
+        }),
+      250,
+    );
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [title]);
+
+  // The one show already listed with no version (several: moderators sort it out)
+  const unlabeled = same.filter((m) => !m.versioned);
+  const other = unlabeled.length === 1 ? unlabeled[0] : null;
+  useEffect(() => {
+    if ((other?.id ?? undefined) !== otherId) onChange({ otherId: other?.id });
+  }, [other?.id, otherId, onChange]);
+
+  if (same.length === 0) return null;
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
+      <SmallInput
+        label="Version"
+        placeholder="e.g. Hamill"
+        value={version}
+        onChange={(v) => onChange({ version: v })}
+      />
+      {other && (
+        <SmallInput
+          label={`Version of the “${other.label}” already listed`}
+          placeholder="e.g. Jory"
+          value={otherVersion}
+          onChange={(v) => onChange({ otherVersion: v })}
+        />
+      )}
     </div>
   );
 }
@@ -705,7 +770,7 @@ export function AddProductionForm({
             {state.show.choice.kind === "new" && state.show.editing === false && (
               <NewSummary
                 badge="New show"
-                details={[SHOW_TYPES.find((t) => t.value === state.show.type)?.label ?? "", state.show.subtitle]
+                details={[versionLabel(state.show.version), SHOW_TYPES.find((t) => t.value === state.show.type)?.label ?? "", state.show.subtitle]
                   .filter((x) => x.trim())
                   .join(" · ")}
                 onEdit={() => update((s) => ({ ...s, show: { ...s.show, editing: true } }))}
@@ -747,6 +812,13 @@ export function AddProductionForm({
                   placeholder="e.g. Book by Allan Knee · Music by Jason Howland"
                   value={state.show.authors ?? ""}
                   onChange={(authors) => update((s) => ({ ...s, show: { ...s.show, authors } }))}
+                />
+                <SameTitleVersions
+                  title={state.show.query}
+                  version={state.show.version ?? ""}
+                  otherId={state.show.otherId}
+                  otherVersion={state.show.otherVersion ?? ""}
+                  onChange={(v) => update((s) => ({ ...s, show: { ...s.show, ...v } }))}
                 />
               </NewPanel>
             )}

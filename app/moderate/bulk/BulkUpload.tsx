@@ -10,6 +10,7 @@ import {
   buildBulkBundle,
   classifySheet,
   entityKey,
+  showKeyOf,
   parseBulk,
   townFor,
   type BulkCredit,
@@ -20,6 +21,7 @@ import {
   type ParsedBulk,
 } from "@/lib/bulk";
 import { personNameKey } from "@/lib/submission";
+import { titleWithVersion } from "@/lib/show-version";
 import { unlistedPositions } from "@/lib/positions";
 import { finishBulk, importBulkProduction, previewBulk, startBulk, undoBulk } from "./actions";
 
@@ -121,7 +123,7 @@ export function BulkUpload({ maxYear }: { maxYear: number }) {
       }
       const names = [...new Set(p.credits.filter((c) => !c.young).map((c) => c.person))];
       const r = await previewBulk({
-        productions: p.productions.map((x) => ({ ref: x.ref, show: x.show, company: x.company, venue: x.venue, venueTown: x.venueTown, year: x.year })),
+        productions: p.productions.map((x) => ({ ref: x.ref, show: x.show, showVersion: x.showVersion, company: x.company, venue: x.venue, venueTown: x.venueTown, year: x.year })),
         people: names,
       });
       if (!r.ok) {
@@ -157,14 +159,14 @@ export function BulkUpload({ maxYear }: { maxYear: number }) {
     const newVenues = new Map<string, string>();
     const rows = parsed.productions.map((p) => {
       const problems = parsed.issues.filter((i) => i.ref === p.ref).map((i) => (i.sheet === "Credits" ? `Credits row ${i.row}: ${i.message}` : i.message));
-      const showNew = !preview.shows[entityKey(p.show)];
+      const showNew = !preview.shows[showKeyOf(p)];
       const companyNew = !preview.companies[entityKey(p.company)];
       const venueNew = !!p.venue && !preview.venues[entityKey(p.venue)];
       if (companyNew && p.companyTown && !townFor(p.companyTown)) problems.push(`Company town “${p.companyTown}” isn’t a Massachusetts city or town.`);
       if (venueNew && p.venueTown && !townFor(p.venueTown)) problems.push(`Venue town “${p.venueTown}” isn’t a Massachusetts city or town.`);
       // Only what will actually be created (rows left out don't count)
       if (!problems.length) {
-        if (showNew && p.show) newShows.set(entityKey(p.show), p.show);
+        if (showNew && p.show) newShows.set(showKeyOf(p), titleWithVersion(p.show, p.showVersion));
         if (companyNew && p.company) newCompanies.set(entityKey(p.company), p.company);
         if (venueNew) newVenues.set(entityKey(p.venue), p.venue);
       }
@@ -216,7 +218,7 @@ export function BulkUpload({ maxYear }: { maxYear: number }) {
       const note = `Bulk upload: ${fileName}${r.p.source ? `\nSource: ${r.p.source}` : ""}`;
       const res = await importBulkProduction(start.id, bundle, r.existing && choices[r.p.ref] === "replace" ? { id: r.existing.id } : null, note);
       if (res.ok) {
-        created.shows[entityKey(r.p.show)] ??= { id: res.showId, label: r.p.show };
+        created.shows[showKeyOf(r.p)] ??= { id: res.showId, label: titleWithVersion(r.p.show, r.p.showVersion) };
         created.companies[entityKey(r.p.company)] ??= { id: res.companyId, label: r.p.company };
         if (r.p.venue && res.venueId) created.venues[entityKey(r.p.venue)] ??= { id: res.venueId, label: r.p.venue };
         for (const person of res.people) created.people[person.key] ??= { id: person.id, label: person.label };

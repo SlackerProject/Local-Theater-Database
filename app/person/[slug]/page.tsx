@@ -29,6 +29,7 @@ import {
   RestorePageButton,
   SuggestCorrection,
 } from "./OwnerControls";
+import { ShowVersion } from "@/components/ShowVersion";
 
 // Browser tab and shared links: "Name · Local Theater Database"
 export async function generateMetadata({ params }: PageProps<"/person/[slug]">): Promise<Metadata> {
@@ -86,7 +87,7 @@ async function Person({ params, searchParams }: Pick<PageProps<"/person/[slug]">
                production:productions(id, slug, year, title_override, opening_date,
                                       color_ground, color_ground_2, color_ink, color_soft, color_accent, color_edge,
                                       poster:media!productions_poster_fk(thumb_key),
-                                      show:shows(title),
+                                      show:shows(title, version),
                                       organization:organizations(slug, name),
                                       location:locations(slug, name)))`,
     )
@@ -468,6 +469,7 @@ async function Person({ params, searchParams }: Pick<PageProps<"/person/[slug]">
                                       <Link href={`/production/${c.prod.slug}`} className="link-quiet font-bold">
                                         {c.title}
                                       </Link>
+                                      {!c.prod.title_override && <ShowVersion version={c.prod.show?.version} className="text-sm" />}
                                       <span className="text-sm text-muted md:hidden">
                                         {[org?.name, c.prod.year].filter(Boolean).join(" · ")}
                                       </span>

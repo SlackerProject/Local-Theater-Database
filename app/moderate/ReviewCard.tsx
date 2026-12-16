@@ -22,6 +22,7 @@ import { PaletteSwatches } from "@/components/uploads/UploadPanels";
 import { addCrewPositions, approveSubmission, rejectSubmission } from "./actions";
 import { unlistedPositions } from "@/lib/positions";
 import { NewPositions } from "./NewPositions";
+import { versionLabel } from "@/lib/show-version";
 
 type Item<T> = { include: boolean; value: T };
 
@@ -277,6 +278,18 @@ export function ReviewCard({
                 <Field label="Authors">
                   <input className={input} value={show.new.authors ?? ""} onChange={(e) => setShow({ new: { ...show.new, authors: e.target.value } })} />
                 </Field>
+                {(show.new.version || show.new.other_version) && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Field label="Version">
+                      <input className={input} value={show.new.version ?? ""} onChange={(e) => setShow({ new: { ...show.new, version: e.target.value } })} />
+                    </Field>
+                    {show.new.other_id && (
+                      <Field label="Version of the one already listed">
+                        <input className={input} value={show.new.other_version ?? ""} onChange={(e) => setShow({ new: { ...show.new, other_version: e.target.value } })} />
+                      </Field>
+                    )}
+                  </div>
+                )}
               </>
             ) : (
               <span>{show.label}</span>
@@ -623,6 +636,7 @@ function Summary({
                     <span className="text-muted">
                       {" "}
                       · {SHOW_TYPES.find((t) => t.value === show.new.type)?.label}
+                      {show.new.version && ` · ${versionLabel(show.new.version)}`}
                       {show.new.authors && ` · ${show.new.authors}`}
                     </span>
                   </>

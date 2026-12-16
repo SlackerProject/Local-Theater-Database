@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser, hasRole } from "@/lib/auth";
+import { titleWithVersion } from "@/lib/show-version";
 import { createClient } from "@/lib/supabase/server";
 import {
   FIELDS,
@@ -97,20 +98,21 @@ async function Edit({
     const { data: p } = await supabase
       .from("productions")
       .select(
-        `year, title_override, show:shows(id, title), organization:organizations(id, name), location:locations(name),
+        `year, title_override, show:shows(id, title, version), organization:organizations(id, name), location:locations(name),
          poster:media!productions_poster_fk(thumb_key, palette),
          credits(id, kind, role_name, billing_order, is_understudy, is_young_performer, person:people(id, display_name), character:show_characters(id, name)),
          performances(id, starts_at, label, is_cancelled, location_id)`,
       )
       .eq("id", record.id)
       .single();
-    name = `${p?.title_override ?? p?.show?.title} (${p?.year})`;
+    name = `${p?.title_override ?? titleWithVersion(p?.show?.title ?? "", p?.show?.version)} (${p?.year})`;
     poster = {
       thumb: mediaUrl(p?.poster?.thumb_key),
       ground:
         (p?.poster?.palette as { ground?: string } | null)?.ground ?? null,
     };
     if (p?.show) roleShow = { id: p.show.id, title: p.show.title };
+    if (p?.show) labels.show_id = titleWithVersion(p.show.title, p.show.version);
     if (p?.organization) labels.organization_id = p.organization.name;
     teamOrg = p?.organization?.id ?? null;
     if (p?.location) labels.location_id = p.location.name;

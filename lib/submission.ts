@@ -7,6 +7,7 @@ import { cleanAuditionDetails, type AuditionDetails } from "@/lib/auditions";
 import { maTown } from "@/lib/ma-towns";
 import { SERVICE_AREA } from "@/lib/brand";
 import { readUnderstudy, splitRoles } from "@/lib/credits";
+import { cleanVersion, matchWithVersion } from "@/lib/show-version";
 
 export type ShowType = "musical" | "play" | "opera" | "revue" | "other";
 export const SHOW_TYPES: { value: ShowType; label: string }[] = [
@@ -57,7 +58,9 @@ export type FormState = {
   poster?: (BundlePoster & { rightsConfirmed: boolean }) | null;
   // editing: the "new record" details panel is open (false once Done is pressed).
   // Optional on show and organization because drafts saved before it existed lack it.
-  show: { query: string; choice: Choice; type: ShowType | ""; subtitle: string; authors?: string; editing?: boolean };
+  // version: this show's, when another show has the same title; otherId and
+  // otherVersion: that other show's, when it has none yet
+  show: { query: string; choice: Choice; type: ShowType | ""; subtitle: string; authors?: string; editing?: boolean; version?: string; otherId?: string; otherVersion?: string };
   // inArea: the contributor confirmed a new company is in SERVICE_AREA
   organization: { query: string; choice: Choice; town: string; website: string; editing?: boolean; inArea?: boolean };
   location: { query: string; choice: Choice; address: string; town: string; editing: boolean };
@@ -108,7 +111,7 @@ export function emptyCredit(kind: "cast" | "crew", id = newId()): CreditRow {
 // Bundles: the shapes approve_submission() expects
 // ---------------------------------------------------------------------
 export type Ref<New> = { id: string; label: string } | { new: New };
-export type NewShow = { title: string; type: ShowType; subtitle?: string; authors?: string };
+export type NewShow = { title: string; type: ShowType; subtitle?: string; authors?: string; version?: string; other_id?: string; other_version?: string };
 export type NewOrganization = { name: string; town?: string; website_url?: string };
 export type NewLocation = { name: string; street_address?: string; town?: string };
 // location_id: a listed venue other than the production's
@@ -230,7 +233,7 @@ export function buildBundle(s: FormState): { problems: string[]; bundle: Bundle 
   let show: Ref<NewShow> | null = null;
   if (!existing) {
     if (s.show.choice.kind === "existing") {
-      show = { id: s.show.choice.match.id, label: s.show.choice.match.label };
+      show = { id: s.show.choice.match.id, label: matchWithVersion(s.show.choice.match) };
     } else if (s.show.choice.kind === "new" && clean(s.show.query)) {
       if (!s.show.type) problems.push("Choose what kind of show it is (musical, play…).");
       else
@@ -240,6 +243,8 @@ export function buildBundle(s: FormState): { problems: string[]; bundle: Bundle 
             type: s.show.type,
             ...(clean(s.show.subtitle) && { subtitle: clean(s.show.subtitle) }),
             ...(clean(s.show.authors ?? "") && { authors: clean(s.show.authors ?? "") }),
+            ...(cleanVersion(s.show.version) && { version: cleanVersion(s.show.version) }),
+            ...(s.show.otherId && cleanVersion(s.show.otherVersion) && { other_id: s.show.otherId, other_version: cleanVersion(s.show.otherVersion) }),
           },
         };
     } else {
@@ -604,7 +609,7 @@ export function bundleToFormState(b: Bundle, defaultYear: string, liveHasLocatio
     const { show, organization: org, production } = b;
     form.show =
       "new" in show
-        ? { query: show.new.title, choice: { kind: "new" }, type: show.new.type, subtitle: show.new.subtitle ?? "", authors: show.new.authors ?? "", editing: true }
+        ? { query: show.new.title, choice: { kind: "new" }, type: show.new.type, subtitle: show.new.subtitle ?? "", authors: show.new.authors ?? "", version: show.new.version ?? "", otherId: show.new.other_id, otherVersion: show.new.other_version ?? "", editing: true }
         : { query: show.label, choice: { kind: "existing", match: matchFrom(show) }, type: "", subtitle: "" };
     form.organization =
       "new" in org

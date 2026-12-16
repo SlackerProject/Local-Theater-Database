@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { lookup, type LookupKind } from "@/app/add/TypeAhead";
 import { SHOW_TYPES, type Match } from "@/lib/submission";
+import { cleanVersion, matchWithVersion } from "@/lib/show-version";
 import {
   hasChanges,
   performanceText,
@@ -425,7 +426,7 @@ function FieldRow({
     setProblem(found);
     if (found) return;
     if (field.required && v === null) return;
-    onChange(v, field.input === "company" || field.input === "venue" ? draftLabel : undefined);
+    onChange(v, field.input === "company" || field.input === "venue" || field.input === "show" ? draftLabel : undefined);
     setEditing(false);
   }
 
@@ -515,6 +516,7 @@ export function cleanFieldValue(field: FieldDef, draft: string): { value: FieldV
       : draft.trim().replace(/\s+/g, " ");
   let v: FieldValue = raw === "" ? null : raw;
   if (field.input === "number" && raw !== "") v = Number(raw);
+  if (field.key === "version") v = cleanVersion(raw) || null;
   if (field.input === "state") v = "MA";
   if (field.input === "town" && raw) {
     const town = maTown(raw);
@@ -598,17 +600,18 @@ export function FieldInputBox({
           ))}
         </select>
       );
+    case "show":
     case "company":
     case "venue":
       return (
         <Picker
           id={id}
-          kind={field.input === "company" ? "organizations" : "locations"}
+          kind={field.input === "show" ? "shows" : field.input === "company" ? "organizations" : "locations"}
           noun={field.input}
           current={label}
           onPick={(m) => {
             onValue(m.id);
-            onLabel(m.label);
+            onLabel(field.input === "show" ? matchWithVersion(m) : m.label);
           }}
           onClear={field.required ? undefined : () => { onValue(""); onLabel(""); }}
         />

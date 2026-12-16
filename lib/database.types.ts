@@ -2388,6 +2388,7 @@ export type Database = {
           title: string
           type: Database["public"]["Enums"]["show_type"]
           updated_at: string
+          version: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2402,6 +2403,7 @@ export type Database = {
           title: string
           type: Database["public"]["Enums"]["show_type"]
           updated_at?: string
+          version?: string | null
         }
         Update: {
           authors?: string | null
@@ -2415,6 +2417,7 @@ export type Database = {
           title?: string
           type?: Database["public"]["Enums"]["show_type"]
           updated_at?: string
+          version?: string | null
         }
         Relationships: [
           {

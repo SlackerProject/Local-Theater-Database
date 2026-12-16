@@ -21,7 +21,7 @@ export const KIND_FOR_TABLE: Record<PageTable, PageKind> = {
   locations: "venue",
 };
 
-export type FieldInput = "text" | "longtext" | "number" | "date" | "url" | "state" | "town" | "zip" | "street" | "showType" | "company" | "venue" | "select";
+export type FieldInput = "text" | "longtext" | "number" | "date" | "url" | "state" | "town" | "zip" | "street" | "showType" | "show" | "company" | "venue" | "select";
 
 // options: the choices for a "select" field (filled in by the edit page)
 export type FieldDef = {
@@ -47,6 +47,7 @@ export const SEATING_STYLES = ["Proscenium", "Thrust", "Black box", "In the roun
 // Mirrors correction_fields() in the database
 export const FIELDS: Record<PageTable, FieldDef[]> = {
   productions: [
+    { key: "show_id", label: "Show", input: "show", required: true },
     { key: "title_override", label: "Billed as", input: "text", hint: "Only if the poster uses a different title from the show’s." },
     { key: "year", label: "Year", input: "number", required: true },
     { key: "organization_id", label: "Company", input: "company", required: true },
@@ -91,6 +92,7 @@ export const FIELDS: Record<PageTable, FieldDef[]> = {
   ],
   shows: [
     { key: "title", label: "Title", input: "text", required: true },
+    { key: "version", label: "Version", input: "text", hint: "e.g. Hamill, when a title has more than one version.", maxLength: 60 },
     { key: "subtitle", label: "Subtitle", input: "text", hint: "e.g. The Broadway Musical" },
     { key: "type", label: "Type", input: "showType", required: true },
     { key: "authors", label: "Written by", input: "text", hint: "e.g. Book by …, Music by …, Lyrics by …" },

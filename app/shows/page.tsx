@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { AlphaList, ListPage } from "@/components/AlphaList";
 import { SHOW_TYPES } from "@/lib/submission";
+import { versionLabel } from "@/lib/show-version";
 
 export const metadata: Metadata = { title: "Shows" };
 
@@ -23,7 +24,7 @@ export default function ShowsPage() {
 
 async function Shows() {
   const supabase = await createClient();
-  const { data } = await supabase.from("shows").select("id, slug, title, type, productions(count)").limit(5000);
+  const { data } = await supabase.from("shows").select("id, slug, title, version, type, productions(count)").limit(5000);
   return (
     <AlphaList
       empty="Shows will appear here once productions are added."
@@ -35,7 +36,7 @@ async function Shows() {
           href: `/show/${s.slug}`,
           label: s.title,
           sortKey: s.title.replace(/^(the|a|an)\s+/i, ""),
-          detail: `${type} · ${n} ${n === 1 ? "production" : "productions"}`,
+          detail: [versionLabel(s.version), type, `${n} ${n === 1 ? "production" : "productions"}`].filter(Boolean).join(" · "),
         };
       })}
     />

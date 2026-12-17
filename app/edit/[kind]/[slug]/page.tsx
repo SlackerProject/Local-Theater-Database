@@ -79,6 +79,8 @@ async function Edit({
   // The poster, changed through the uploader (reviewed separately)
   let poster: { thumb: string | null; ground: string | null } | undefined;
   // Productions and shows edit the show's roles
+  // Moderators and the company's team can add a different version of the show
+  let showVersions: { productionId: string; title: string; version: string | null } | undefined;
   let roleShow: { id: string; title: string } | null =
     table === "shows" ? { id: record.id, title: name } : null;
 
@@ -113,6 +115,7 @@ async function Edit({
     };
     if (p?.show) roleShow = { id: p.show.id, title: p.show.title };
     if (p?.show) labels.show_id = titleWithVersion(p.show.title, p.show.version);
+    if (p?.show) showVersions = { productionId: record.id, title: p.show.title, version: p.show.version };
     if (p?.organization) labels.organization_id = p.organization.name;
     teamOrg = p?.organization?.id ?? null;
     if (p?.location) labels.location_id = p.location.name;
@@ -283,6 +286,7 @@ async function Edit({
         showTitle={roleShow?.title}
         isModerator={isModerator}
         publishesNow={publishesNow}
+        showVersions={publishesNow ? showVersions : undefined}
         focusField={focusField}
       />
     </>

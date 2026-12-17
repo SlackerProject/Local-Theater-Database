@@ -30,6 +30,25 @@ export async function submitCorrection(
   return { ok: true, published: data === "published" };
 }
 
+// Show -> "+ A different version of …": makes that version's show (or finds
+// it), naming the version already on the site too when it has none
+export async function addShowVersion(
+  productionId: string,
+  version: string,
+  otherVersion: string,
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { ok: false, error: "Your session ended. Sign in again, then try again." };
+  const { data, error } = await supabase.rpc("add_show_version", {
+    p_production_id: productionId,
+    p_version: version,
+    ...(otherVersion.trim() && { p_other_version: otherVersion }),
+  });
+  if (error || !data) return { ok: false, error: error?.message ?? "That didn’t work. Try again." };
+  return { ok: true, id: data };
+}
+
 // "This is the same … as another page": search, then send it to moderators
 export async function findOtherPages(table: MergeTable, q: string): Promise<PageHit[]> {
   const supabase = await createClient();

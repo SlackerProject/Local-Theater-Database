@@ -26,6 +26,8 @@ import { AWARD_SELECT, sortAwards, type AwardRow } from "@/lib/awards";
 import { AwardList } from "@/components/AwardList";
 import { groupByPerson, type PersonCredits } from "@/lib/credits";
 import { CompanyLogo } from "@/components/CompanyLogo";
+import { titleWithVersion, versionLabel } from "@/lib/show-version";
+import { ShowVersion } from "@/components/ShowVersion";
 
 type CastPerson = { slug: string; display_name: string; headshot: { thumb_key: string | null } | null };
 
@@ -87,11 +89,11 @@ export async function generateMetadata({ params }: PageProps<"/production/[slug]
   const supabase = await createClient();
   const { data: p } = await supabase
     .from("productions")
-    .select("year, title_override, opening_date, closing_date, show:shows(title), organization:organizations(name), location:locations(town), poster:media!productions_poster_fk(storage_key, width, height)")
+    .select("year, title_override, opening_date, closing_date, show:shows(title, version), organization:organizations(name), location:locations(town), poster:media!productions_poster_fk(storage_key, width, height)")
     .eq("slug", slug)
     .maybeSingle();
   if (!p || !p.show) return { title: "Production" };
-  const show = `${p.title_override ?? p.show.title} (${p.year})`;
+  const show = `${p.title_override ?? titleWithVersion(p.show.title, p.show.version)} (${p.year})`;
   const title = [show, p.organization?.name].filter(Boolean).join(" · ");
   const dates = dateRange(p.opening_date, p.closing_date);
   const description = [p.organization?.name && `${p.organization.name} presents ${p.title_override ?? p.show.title}`, p.location?.town, dates].filter(Boolean).join(" · ") + ".";
@@ -145,7 +147,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
        audition_roles(name, young, age_min, age_max, gender, voice_types, range_low, range_high, about, sort_order),
        color_ground, color_ground_2, color_ink, color_soft, color_accent,
        poster:media!productions_poster_fk(thumb_key, storage_key, width, height),
-       show:shows(id, slug, title, subtitle, type, authors),
+       show:shows(id, slug, title, version, subtitle, type, authors),
        organization:organizations(id, slug, name, website_url, logo:media!organizations_logo_fk(thumb_key)),
        location:locations(id, slug, name, stage_name, street_address, town, state),
        performances(id, starts_at, label, is_cancelled, location_id, venue:locations(name, street_address, town, state)),
@@ -229,7 +231,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
     (pe) => pe.slug,
   );
   const typeLabel = SHOW_TYPES.find((t) => t.value === p.show!.type)?.label;
-  const about = [p.show.subtitle ?? typeLabel, p.show.authors].filter(Boolean).join(" · ");
+  const about = [versionLabel(p.show.version), p.show.subtitle ?? typeLabel, p.show.authors].filter(Boolean).join(" · ");
   const dates = dateRange(p.opening_date, p.closing_date);
   const path = `/production/${p.slug}`;
   const origin = await siteOrigin();
@@ -579,7 +581,7 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
         <aside className="flex min-w-0 flex-[1_1_280px] flex-col gap-8">
           <section className="flex flex-col gap-3">
             <h2 className="subheading">
-              Other Productions of <Link href={`/show/${p.show.slug}`}>{p.show.title}</Link>
+              Other Productions of <Link href={`/show/${p.show.slug}`}>{p.show.title}</Link> <ShowVersion version={p.show.version} />
             </h2>
             {others?.length ? (
               <div className="grid grid-cols-2 gap-3.5">

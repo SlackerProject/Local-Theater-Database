@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser, hasRole } from "@/lib/auth";
-import { entityKey, type BulkPreview, type SiteRef } from "@/lib/bulk";
+import { entityKey, showKeyOf, type BulkPreview, type SiteRef } from "@/lib/bulk";
+import { cleanVersion, titleWithVersion } from "@/lib/show-version";
 import { checkBundle, personNameKey, type Bundle, type NewProductionBundle } from "@/lib/submission";
 import { sameNameMatches } from "@/lib/same-name";
 import type { Json } from "@/lib/database.types";
@@ -20,13 +21,13 @@ async function moderatorClient() {
 // Match the file's shows, companies, venues and people to the site, and
 // find productions that are already here (same show, company and year)
 export async function previewBulk(input: {
-  productions: { ref: string; show: string; company: string; venue: string; venueTown: string; year: number | null }[];
+  productions: { ref: string; show: string; showVersion?: string; company: string; venue: string; venueTown: string; year: number | null }[];
   people: string[];
 }): Promise<{ ok: true; preview: BulkPreview } | { ok: false; error: string }> {
   try {
     const { supabase } = await moderatorClient();
     const [{ data: shows }, { data: orgs }, { data: venues }, { data: positions }] = await Promise.all([
-      supabase.from("shows").select("id, title").limit(20000),
+      supabase.from("shows").select("id, title, version").limit(20000),
       supabase.from("organizations").select("id, name, short_name").limit(20000),
       supabase.from("locations").select("id, name, town").limit(20000),
       supabase.from("crew_positions").select("name"),
@@ -37,7 +38,16 @@ export async function previewBulk(input: {
       for (const r of rows) for (const k of keys(r)) if (k && !out[entityKey(k)]) out[entityKey(k)] = ref(r);
       return out;
     };
-    const showMap = byKey(shows ?? [], (s) => [s.title], (s) => ({ id: s.id, label: s.title }));
+    // Shows by title and version; a title alone finds its show when only one has it
+    const showMap: Record<string, SiteRef> = {};
+    const titleCount = new Map<string, number>();
+    for (const sh of shows ?? []) titleCount.set(entityKey(sh.title), (titleCount.get(entityKey(sh.title)) ?? 0) + 1);
+    for (const sh of shows ?? []) {
+      const ref = { id: sh.id, label: titleWithVersion(sh.title, sh.version) };
+      const key = showKeyOf({ show: sh.title, showVersion: cleanVersion(sh.version) });
+      showMap[key] ??= ref;
+      if (!sh.version || titleCount.get(entityKey(sh.title)) === 1) showMap[entityKey(sh.title)] ??= ref;
+    }
     const orgMap = byKey(orgs ?? [], (o) => [o.name, o.short_name], (o) => ({ id: o.id, label: o.name }));
     // Venues: a name shared by two towns is matched using the file's town
     const venueMap: Record<string, SiteRef> = {};
@@ -51,15 +61,15 @@ export async function previewBulk(input: {
 
     // Already on the site: same show, company and year
     const existing: BulkPreview["existing"] = {};
-    const candidates = input.productions.filter((p) => p.year && showMap[entityKey(p.show)] && orgMap[entityKey(p.company)]);
+    const candidates = input.productions.filter((p) => p.year && showMap[showKeyOf(p)] && orgMap[entityKey(p.company)]);
     if (candidates.length) {
       const { data: prods } = await supabase
         .from("productions")
         .select("id, slug, year, show_id, organization_id, title_override, show:shows(title), credits(count), performances(count)")
-        .in("show_id", [...new Set(candidates.map((p) => showMap[entityKey(p.show)].id))]);
+        .in("show_id", [...new Set(candidates.map((p) => showMap[showKeyOf(p)].id))]);
       for (const p of candidates) {
         const hit = (prods ?? []).find(
-          (x) => x.show_id === showMap[entityKey(p.show)].id && x.organization_id === orgMap[entityKey(p.company)].id && x.year === p.year,
+          (x) => x.show_id === showMap[showKeyOf(p)].id && x.organization_id === orgMap[entityKey(p.company)].id && x.year === p.year,
         );
         if (hit)
           existing[p.ref] = {

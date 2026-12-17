@@ -2388,6 +2388,7 @@ export type Database = {
           title: string
           type: Database["public"]["Enums"]["show_type"]
           updated_at: string
+          version: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2402,6 +2403,7 @@ export type Database = {
           title: string
           type: Database["public"]["Enums"]["show_type"]
           updated_at?: string
+          version?: string | null
         }
         Update: {
           authors?: string | null
@@ -2415,6 +2417,7 @@ export type Database = {
           title?: string
           type?: Database["public"]["Enums"]["show_type"]
           updated_at?: string
+          version?: string | null
         }
         Relationships: [
           {
@@ -2598,6 +2601,10 @@ export type Database = {
       add_crew_positions: { Args: { p_names: string[] }; Returns: number }
       add_post_comment: {
         Args: { p_body: string; p_post_id: string }
+        Returns: string
+      }
+      add_show_version: {
+        Args: { p_other_version?: string; p_production_id: string; p_version: string }
         Returns: string
       }
       allow_distinct_person: { Args: { p_name: string }; Returns: undefined }

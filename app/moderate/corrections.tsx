@@ -20,6 +20,7 @@ import { QueueHeading } from "./sections";
 import { pageById, type PageHit } from "@/lib/page-search";
 import type { MergeTable } from "@/lib/merge";
 import { SameAsReview } from "./SameAsReview";
+import { titleWithVersion } from "@/lib/show-version";
 
 const TABLES = Object.keys(KIND_FOR_TABLE) as PageTable[];
 
@@ -144,16 +145,20 @@ async function buildCard(supabase: Supabase, p: Proposal, knownPositions: string
 
   let label = now ? String(now.display_name ?? now.name ?? now.title ?? now.slug) : "";
   if (table === "productions" && p.entity_id) {
-    const { data: prod } = await supabase.from("productions").select("year, title_override, show:shows(title)").eq("id", p.entity_id).maybeSingle();
-    if (prod) label = `${prod.title_override ?? prod.show?.title} (${prod.year})`;
+    const { data: prod } = await supabase.from("productions").select("year, title_override, show:shows(title, version)").eq("id", p.entity_id).maybeSingle();
+    if (prod) label = `${prod.title_override ?? titleWithVersion(prod.show?.title ?? "", prod.show?.version)} (${prod.year})`;
   }
 
   // Readable names for picked companies, venues and people
   const proposed = c.fields ?? {};
   const orgs = await names(supabase, "organizations", [proposed.organization_id, now?.organization_id].filter((x): x is string => typeof x === "string" && !!x));
   const venues = await names(supabase, "locations", [proposed.location_id, now?.location_id, proposed.home_location_id, now?.home_location_id].filter((x): x is string => typeof x === "string" && !!x));
+  const showIds = [proposed.show_id, now?.show_id].filter((x): x is string => typeof x === "string" && !!x);
+  const { data: showRows } = showIds.length ? await supabase.from("shows").select("id, title, version").in("id", showIds) : { data: [] };
+  const shows = new Map((showRows ?? []).map((s) => [s.id, titleWithVersion(s.title, s.version)]));
   const pretty = (key: string, v: FieldValue | undefined) => {
     if (v === null || v === undefined || v === "") return "";
+    if (key === "show_id") return shows.get(String(v)) ?? "(unknown show)";
     if (key === "organization_id") return orgs.get(String(v)) ?? "(unknown company)";
     if (key === "location_id" || key === "home_location_id") return venues.get(String(v)) ?? "(unknown venue)";
     if (key === "is_nonprofit") return String(v) === "true" ? "Yes" : "No";

@@ -16,6 +16,7 @@ import {
   type NewProductionBundle,
   type ShowType,
 } from "@/lib/submission";
+import { cleanVersion } from "@/lib/show-version";
 
 // ---------------------------------------------------------------------
 // The template
@@ -25,6 +26,7 @@ export type ColumnSpec = { key: string; header: string; required: boolean; help:
 export const PRODUCTION_COLUMNS: ColumnSpec[] = [
   { key: "ref", header: "Ref", required: true, help: "A short code for this production, used again on the Credits tab. P1, P2, P3…", example: "P1" },
   { key: "show", header: "Show title", required: true, help: "The show’s title only, without the year or company.", example: "Into the Woods", aliases: ["show", "title"] },
+  { key: "showVersion", header: "Version", required: false, help: "Only for a title with more than one version, like Pride and Prejudice: the adapter’s last name.", example: "" },
   { key: "showType", header: "Show type", required: false, help: "Musical, Play, Opera, Revue or Other.", example: "Musical", aliases: ["type"] },
   { key: "authors", header: "Authors", required: false, help: "Who wrote it, as on the program.", example: "Music and lyrics by Stephen Sondheim; book by James Lapine" },
   { key: "year", header: "Year", required: false, help: "Only if the dates aren’t known. Otherwise the year comes from the opening date.", example: "2019" },
@@ -89,6 +91,7 @@ export type BulkProduction = {
   row: number; // spreadsheet row, for messages
   ref: string;
   show: string;
+  showVersion: string;
   showType: ShowType | null;
   authors: string;
   year: number | null;
@@ -260,6 +263,7 @@ export function parseBulk(productionRows: Cell[][] | null, creditRows: Cell[][] 
         row,
         ref,
         show,
+        showVersion: cleanVersion(text(get("showVersion"))),
         showType: showType ?? null,
         authors: text(get("authors")),
         year,
@@ -315,6 +319,11 @@ export function parseBulk(productionRows: Cell[][] | null, creditRows: Cell[][] 
 // ---------------------------------------------------------------------
 
 // "The Footlight Club" and "footlight club" are the same company
+// A show in the file: its title, and its version when it has one
+export function showKeyOf(p: { show: string; showVersion?: string }) {
+  return p.showVersion ? `${entityKey(p.show)}~${entityKey(p.showVersion)}` : entityKey(p.show);
+}
+
 export function entityKey(s: string) {
   return s
     .toLowerCase()
@@ -345,7 +354,7 @@ export function buildBulkBundle(
   created: Created,
   personChoice: Record<string, string>, // nameKey -> person id, or "new"
 ): NewProductionBundle {
-  const showKey = entityKey(p.show);
+  const showKey = showKeyOf(p);
   const companyKey = entityKey(p.company);
   const venueKey = entityKey(p.venue);
   const ref = (key: string, site: Record<string, SiteRef>, made: Record<string, SiteRef>) => made[key] ?? site[key];
@@ -376,7 +385,7 @@ export function buildBulkBundle(
   const title = p.show;
   return {
     version: 1,
-    show: show ? { id: show.id, label: show.label } : { new: { title: p.show, type: p.showType ?? "other", ...(p.authors && { authors: p.authors }) } },
+    show: show ? { id: show.id, label: show.label } : { new: { title: p.show, type: p.showType ?? "other", ...(p.authors && { authors: p.authors }), ...(p.showVersion && { version: p.showVersion }) } },
     organization: company
       ? { id: company.id, label: company.label }
       : { new: { name: p.company, ...(townFor(p.companyTown) && { town: townFor(p.companyTown)! }) } },

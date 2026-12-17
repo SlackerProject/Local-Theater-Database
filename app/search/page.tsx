@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
+import { splitVersion } from "@/lib/show-version";
 
 export const metadata: Metadata = { title: "Search" };
 
@@ -89,8 +90,11 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
               {g.rows.map((r) => (
                 <li key={r.id} className="border-b border-rule">
                   <Link href={`${g.path}/${r.slug}`} className="link-quiet flex min-h-11 flex-col justify-center py-2.5">
-                    <span className="font-bold">{r.label}</span>
-                    {r.detail && <span className="text-sm text-muted">{r.detail}</span>}
+                    <span className="font-bold">
+                      {r.label}
+                      {splitVersion(r.detail).version && <span className="font-normal"> ({splitVersion(r.detail).version})</span>}
+                    </span>
+                    {splitVersion(r.detail).rest && <span className="text-sm text-muted">{splitVersion(r.detail).rest}</span>}
                   </Link>
                 </li>
               ))}

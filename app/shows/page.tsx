@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { AlphaList, ListPage } from "@/components/AlphaList";
 import { SHOW_TYPES } from "@/lib/submission";
-import { versionLabel } from "@/lib/show-version";
+import { titleWithVersion } from "@/lib/show-version";
 
 export const metadata: Metadata = { title: "Shows" };
 
@@ -34,9 +34,10 @@ async function Shows() {
         return {
           key: s.id,
           href: `/show/${s.slug}`,
-          label: s.title,
-          sortKey: s.title.replace(/^(the|a|an)\s+/i, ""),
-          detail: [versionLabel(s.version), type, `${n} ${n === 1 ? "production" : "productions"}`].filter(Boolean).join(" · "),
+          // "Pride and Prejudice (Hamill version)": the version is part of the name
+          label: titleWithVersion(s.title, s.version),
+          sortKey: titleWithVersion(s.title, s.version).replace(/^(the|a|an)\s+/i, ""),
+          detail: [type, `${n} ${n === 1 ? "production" : "productions"}`].filter(Boolean).join(" · "),
         };
       })}
     />

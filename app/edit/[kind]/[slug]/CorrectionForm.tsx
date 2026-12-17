@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { lookup, type LookupKind } from "@/app/add/TypeAhead";
 import { SHOW_TYPES, type Match } from "@/lib/submission";
-import { cleanVersion, matchWithVersion, titleWithVersion } from "@/lib/show-version";
+import { cleanVersion, matchWithVersion, splitVersion, titleWithVersion } from "@/lib/show-version";
 import {
   hasChanges,
   performanceText,
@@ -780,8 +780,11 @@ function Picker({
                 }}
                 className="flex w-full cursor-pointer flex-col border-0 bg-page px-3 py-2 text-left hover:bg-soft"
               >
-                <span className="font-semibold">{m.label}</span>
-                {m.detail && <span className="text-sm text-muted">{m.detail}</span>}
+                <span className="font-semibold">
+                  {m.label}
+                  {splitVersion(m.detail).version && <span className="font-normal"> ({splitVersion(m.detail).version})</span>}
+                </span>
+                {splitVersion(m.detail).rest && <span className="text-sm text-muted">{splitVersion(m.detail).rest}</span>}
               </button>
             </li>
           ))}

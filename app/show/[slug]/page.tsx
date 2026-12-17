@@ -11,8 +11,7 @@ import { EditButton, SuggestEdit } from "@/components/SuggestEdit";
 import { ViewTracker } from "@/components/ViewTracker";
 import { getCurrentUser } from "@/lib/auth";
 import { mediaUrl } from "@/lib/media";
-import { titleWithVersion } from "@/lib/show-version";
-import { ShowVersion } from "@/components/ShowVersion";
+import { titleWithVersion, versionLabel } from "@/lib/show-version";
 
 // Browser tab and shared links: "Show · Local Theater Database"
 export async function generateMetadata({ params }: PageProps<"/show/[slug]">): Promise<Metadata> {
@@ -69,7 +68,7 @@ async function Show({ params }: Pick<PageProps<"/show/[slug]">, "params">) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h1 className="display text-[42px] md:text-[72px]">{show.title}</h1>
-            <ShowVersion version={show.version} className="text-[20px] md:text-[24px]" />
+            {show.version && <p className="m-0 text-[22px] md:text-[28px]">{versionLabel(show.version)}</p>}
           </div>
           <EditButton kind="show" slug={slug} signedIn={!!user} />
         </div>

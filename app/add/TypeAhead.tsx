@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Choice, Match } from "@/lib/submission";
+import { splitVersion } from "@/lib/show-version";
 
 export type LookupKind = "shows" | "organizations" | "locations" | "people";
 
@@ -147,7 +148,8 @@ export function TypeAhead({
             >
               <span>
                 <strong>{m.label}</strong>
-                {m.detail && <span className="text-muted"> · {m.detail}</span>}
+                {splitVersion(m.detail).version && <span> ({splitVersion(m.detail).version})</span>}
+                {splitVersion(m.detail).rest && <span className="text-muted"> · {splitVersion(m.detail).rest}</span>}
               </span>
               {i === active && <InDatabasePill />}
             </div>

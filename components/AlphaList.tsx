@@ -1,7 +1,8 @@
 import Link from "next/link";
 
 // image: a small picture before the name (a company's logo)
-export type AlphaItem = { key: string; href: string; label: string; sortKey: string; detail?: string; image?: React.ReactNode };
+// labelNote: told apart from a same-named item, e.g. "(Hamill version)"
+export type AlphaItem = { key: string; href: string; label: string; labelNote?: string; sortKey: string; detail?: string; image?: React.ReactNode };
 
 // An A–Z list grouped by first letter, used by the Shows, People and Companies pages
 export function AlphaList({ items, empty }: { items: AlphaItem[]; empty: string }) {
@@ -32,7 +33,10 @@ export function AlphaList({ items, empty }: { items: AlphaItem[]; empty: string 
                 <Link href={item.href} className="link-quiet flex min-h-11 items-center gap-3 py-2.5">
                   {item.image}
                   <span className="flex min-w-0 flex-col justify-center">
-                    <span className="font-bold">{item.label}</span>
+                    <span className="font-bold">
+                      {item.label}
+                      {item.labelNote && <span className="font-normal"> ({item.labelNote})</span>}
+                    </span>
                     {item.detail && <span className="text-sm text-muted">{item.detail}</span>}
                   </span>
                 </Link>

@@ -469,7 +469,7 @@ async function Person({ params, searchParams }: Pick<PageProps<"/person/[slug]">
                                       <Link href={`/production/${c.prod.slug}`} className="link-quiet font-bold">
                                         {c.title}
                                       </Link>
-                                      {!c.prod.title_override && <ShowVersion version={c.prod.show?.version} className="text-sm" />}
+                                      {!c.prod.title_override && <ShowVersion version={c.prod.show?.version} className="text-sm text-ink" />}
                                       <span className="text-sm text-muted md:hidden">
                                         {[org?.name, c.prod.year].filter(Boolean).join(" · ")}
                                       </span>

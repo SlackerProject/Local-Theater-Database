@@ -35,8 +35,9 @@ async function Shows() {
           key: s.id,
           href: `/show/${s.slug}`,
           label: s.title,
-          sortKey: s.title.replace(/^(the|a|an)\s+/i, ""),
-          detail: [versionLabel(s.version), type, `${n} ${n === 1 ? "production" : "productions"}`].filter(Boolean).join(" · "),
+          labelNote: versionLabel(s.version) || undefined,
+          sortKey: `${s.title.replace(/^(the|a|an)\s+/i, "")} ${s.version ?? ""}`,
+          detail: `${type} · ${n} ${n === 1 ? "production" : "productions"}`,
         };
       })}
     />

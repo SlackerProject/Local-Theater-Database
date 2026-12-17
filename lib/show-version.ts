@@ -24,3 +24,11 @@ export function matchWithVersion(m: { label: string; detail?: string | null }): 
   const v = m.detail?.split(" · ").find((d) => d.endsWith(" version"));
   return v ? `${m.label} (${v})` : m.label;
 }
+
+// A search result's details split into its version ("Hamill version", shown
+// beside the title) and the rest
+export function splitVersion(detail: string | null | undefined): { version: string; rest: string } {
+  const parts = (detail ?? "").split(" · ").filter(Boolean);
+  const version = parts.find((d) => d.endsWith(" version")) ?? "";
+  return { version, rest: parts.filter((d) => d !== version).join(" · ") };
+}

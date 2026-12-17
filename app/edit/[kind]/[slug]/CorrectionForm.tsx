@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { lookup, type LookupKind } from "@/app/add/TypeAhead";
 import { SHOW_TYPES, type Match } from "@/lib/submission";
 import { cleanVersion, matchWithVersion } from "@/lib/show-version";
@@ -15,7 +15,7 @@ import {
   type PageTable,
   type PerformanceEdit,
 } from "@/lib/corrections";
-import { newShowVersion, submitCorrection } from "@/app/edit/actions";
+import { submitCorrection } from "@/app/edit/actions";
 import { TownPicker } from "@/components/TownPicker";
 import { maTown } from "@/lib/ma-towns";
 import { CastEditor, CrewEditor, type CreditEdits, type CreditLine, type CreditOps, type RoleLine } from "./CreditsEditor";
@@ -253,7 +253,6 @@ export function CorrectionForm({
                   originalDisplay={labels[f.key]}
                   changed={f.key in edits}
                   locked={locked[f.key]}
-                  addVersion={f.input === "show" && publishesNow && showTitle ? { title: showTitle, productionId: id } : undefined}
                   onChange={(v, label) => {
                     const same = (v ?? "") === (current[f.key] ?? "");
                     setEdits((e) => {
@@ -387,12 +386,10 @@ function FieldRow({
   originalDisplay,
   changed,
   locked,
-  addVersion,
   onChange,
   onUndo,
 }: {
   field: FieldDef;
-  addVersion?: AddVersion;
   autoOpen?: boolean;
   value: FieldValue;
   display?: string;
@@ -446,7 +443,7 @@ function FieldRow({
           </span>
         ) : editing ? (
           <div className="flex flex-col gap-2">
-            <FieldInputBox field={field} id={inputId} value={draft} label={draftLabel} onValue={setDraft} onLabel={setDraftLabel} addVersion={addVersion} />
+            <FieldInputBox field={field} id={inputId} value={draft} label={draftLabel} onValue={setDraft} onLabel={setDraftLabel} />
             {field.required && !draft.trim() && <span className="text-sm font-semibold">This can’t be left empty.</span>}
             {problem && (
               <span role="alert" className="text-sm font-semibold">
@@ -541,7 +538,6 @@ export function FieldInputBox({
   label,
   onValue,
   onLabel,
-  addVersion,
 }: {
   field: FieldDef;
   id: string;
@@ -549,7 +545,6 @@ export function FieldInputBox({
   label?: string;
   onValue: (v: string) => void;
   onLabel: (l: string) => void;
-  addVersion?: AddVersion;
 }) {
   switch (field.input) {
     case "longtext":
@@ -606,40 +601,17 @@ export function FieldInputBox({
         </select>
       );
     case "show":
-      return (
-        <div className="flex flex-col gap-2">
-          <Picker
-            id={id}
-            kind="shows"
-            noun="show"
-            current={label}
-            onPick={(m) => {
-              onValue(m.id);
-              onLabel(matchWithVersion(m));
-            }}
-          />
-          {addVersion && (
-            <AddVersionBox
-              {...addVersion}
-              onAdded={(newId, newLabel) => {
-                onValue(newId);
-                onLabel(newLabel);
-              }}
-            />
-          )}
-        </div>
-      );
     case "company":
     case "venue":
       return (
         <Picker
           id={id}
-          kind={field.input === "company" ? "organizations" : "locations"}
+          kind={field.input === "show" ? "shows" : field.input === "company" ? "organizations" : "locations"}
           noun={field.input}
           current={label}
           onPick={(m) => {
             onValue(m.id);
-            onLabel(m.label);
+            onLabel(field.input === "show" ? matchWithVersion(m) : m.label);
           }}
           onClear={field.required ? undefined : () => { onValue(""); onLabel(""); }}
         />
@@ -647,64 +619,6 @@ export function FieldInputBox({
     default:
       return <input id={id} value={value} onChange={(e) => onValue(e.target.value)} className={input} />;
   }
-}
-
-// A production's Show field: moving it to a version of its show that isn't
-// on the site yet (moderators and the company's team)
-type AddVersion = { title: string; productionId: string };
-
-function AddVersionBox({ title, productionId, onAdded }: AddVersion & { onAdded: (id: string, label: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [version, setVersion] = useState("");
-  const [problem, setProblem] = useState("");
-  const [pending, startTransition] = useTransition();
-  const versionId = useId();
-
-  if (!open)
-    return (
-      <button type="button" onClick={() => setOpen(true)} className={`${small} self-start`}>
-        + A different version of {title}
-      </button>
-    );
-  const add = () =>
-    startTransition(async () => {
-      const r = await newShowVersion(productionId, version);
-      if (!r.ok) return setProblem(r.error);
-      setProblem("");
-      setOpen(false);
-      setVersion("");
-      onAdded(r.id, r.label);
-    });
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={versionId} className="text-sm font-semibold">
-        Version
-      </label>
-      <span className="flex flex-wrap items-center gap-2">
-        <input
-          id={versionId}
-          value={version}
-          onChange={(e) => setVersion(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              if (version.trim()) add();
-            }
-          }}
-          placeholder="e.g. Munsil"
-          className={`${input} max-w-[220px]`}
-          autoFocus
-        />
-        <button type="button" onClick={add} disabled={pending || !version.trim()} className={small}>
-          {pending ? "Adding…" : "Add"}
-        </button>
-        <button type="button" onClick={() => setOpen(false)} className={small}>
-          Cancel
-        </button>
-      </span>
-      {problem && <span className="text-sm">{problem}</span>}
-    </div>
-  );
 }
 
 // Search existing companies, venues or people and pick one

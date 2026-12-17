@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { lookup, type LookupKind } from "@/app/add/TypeAhead";
 import { SHOW_TYPES, type Match } from "@/lib/submission";
-import { cleanVersion, matchWithVersion } from "@/lib/show-version";
+import { cleanVersion, matchWithVersion, titleWithVersion } from "@/lib/show-version";
 import {
   hasChanges,
   performanceText,
@@ -15,7 +15,7 @@ import {
   type PageTable,
   type PerformanceEdit,
 } from "@/lib/corrections";
-import { submitCorrection } from "@/app/edit/actions";
+import { addShowVersion, submitCorrection } from "@/app/edit/actions";
 import { TownPicker } from "@/components/TownPicker";
 import { maTown } from "@/lib/ma-towns";
 import { CastEditor, CrewEditor, type CreditEdits, type CreditLine, type CreditOps, type RoleLine } from "./CreditsEditor";
@@ -23,6 +23,8 @@ import { CROSS, Icon, PENCIL, PLUS, UNDO, changedRow, input, small } from "./ui"
 import { VenueSelect, type VenueOption } from "@/components/VenueSelect";
 
 export type { CreditLine, RoleLine };
+// A production's show, for "+ A different version of …" (moderators and the company's team)
+export type ShowVersions = { productionId: string; title: string; version: string | null };
 // locationId: "" = the production's own venue
 export type PerformanceLine = { id: string; date: string; time: string; label: string; cancelled: boolean; locationId: string };
 
@@ -57,6 +59,7 @@ export function CorrectionForm({
   showTitle,
   isModerator,
   publishesNow = isModerator,
+  showVersions,
   focusField,
 }: {
   table: PageTable;
@@ -73,6 +76,7 @@ export function CorrectionForm({
   showTitle?: string;
   isModerator: boolean;
   publishesNow?: boolean; // moderators, and people who help run the company
+  showVersions?: ShowVersions;
   focusField?: string; // open this field ready to edit
 }) {
   // Only what has changed is kept
@@ -253,6 +257,7 @@ export function CorrectionForm({
                   originalDisplay={labels[f.key]}
                   changed={f.key in edits}
                   locked={locked[f.key]}
+                  showVersions={f.input === "show" ? showVersions : undefined}
                   onChange={(v, label) => {
                     const same = (v ?? "") === (current[f.key] ?? "");
                     setEdits((e) => {
@@ -386,6 +391,7 @@ function FieldRow({
   originalDisplay,
   changed,
   locked,
+  showVersions,
   onChange,
   onUndo,
 }: {
@@ -397,6 +403,7 @@ function FieldRow({
   originalDisplay?: string;
   changed: boolean;
   locked?: string;
+  showVersions?: ShowVersions;
   onChange: (v: FieldValue, label?: string) => void;
   onUndo: () => void;
 }) {
@@ -443,7 +450,7 @@ function FieldRow({
           </span>
         ) : editing ? (
           <div className="flex flex-col gap-2">
-            <FieldInputBox field={field} id={inputId} value={draft} label={draftLabel} onValue={setDraft} onLabel={setDraftLabel} />
+            <FieldInputBox field={field} id={inputId} value={draft} label={draftLabel} onValue={setDraft} onLabel={setDraftLabel} showVersions={showVersions} />
             {field.required && !draft.trim() && <span className="text-sm font-semibold">This can’t be left empty.</span>}
             {problem && (
               <span role="alert" className="text-sm font-semibold">
@@ -538,6 +545,7 @@ export function FieldInputBox({
   label,
   onValue,
   onLabel,
+  showVersions,
 }: {
   field: FieldDef;
   id: string;
@@ -545,6 +553,7 @@ export function FieldInputBox({
   label?: string;
   onValue: (v: string) => void;
   onLabel: (l: string) => void;
+  showVersions?: ShowVersions;
 }) {
   switch (field.input) {
     case "longtext":
@@ -601,17 +610,40 @@ export function FieldInputBox({
         </select>
       );
     case "show":
+      return (
+        <div className="flex flex-col gap-3">
+          <Picker
+            id={id}
+            kind="shows"
+            noun="show"
+            current={label}
+            onPick={(m) => {
+              onValue(m.id);
+              onLabel(matchWithVersion(m));
+            }}
+          />
+          {showVersions && (
+            <NewVersion
+              show={showVersions}
+              onMade={(newId, version) => {
+                onValue(newId);
+                onLabel(titleWithVersion(showVersions.title, version));
+              }}
+            />
+          )}
+        </div>
+      );
     case "company":
     case "venue":
       return (
         <Picker
           id={id}
-          kind={field.input === "show" ? "shows" : field.input === "company" ? "organizations" : "locations"}
+          kind={field.input === "company" ? "organizations" : "locations"}
           noun={field.input}
           current={label}
           onPick={(m) => {
             onValue(m.id);
-            onLabel(field.input === "show" ? matchWithVersion(m) : m.label);
+            onLabel(m.label);
           }}
           onClear={field.required ? undefined : () => { onValue(""); onLabel(""); }}
         />
@@ -619,6 +651,78 @@ export function FieldInputBox({
     default:
       return <input id={id} value={value} onChange={(e) => onValue(e.target.value)} className={input} />;
   }
+}
+
+// Show -> "+ A different version of Pride and Prejudice": names this
+// production's version (and the one already on the site, if it has none)
+// and makes that show, ready to save like any other pick
+function NewVersion({ show, onMade }: { show: ShowVersions; onMade: (id: string, version: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [version, setVersion] = useState("");
+  const [other, setOther] = useState("");
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  const needsOther = !cleanVersion(show.version);
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className={`${small} self-start`}>
+        + A different version of {show.title}
+      </button>
+    );
+  }
+
+  function make() {
+    const v = cleanVersion(version);
+    const o = cleanVersion(other);
+    if (!v) return setError("Say which version this production is.");
+    if (needsOther && !o) return setError(`Say which version the ${show.title} already on the site is.`);
+    if (needsOther && v.toLowerCase() === o.toLowerCase()) return setError("The two versions need different names.");
+    setError("");
+    start(async () => {
+      const r = await addShowVersion(show.productionId, v, needsOther ? o : "");
+      if (!r.ok) return setError(r.error);
+      onMade(r.id, v);
+      setOpen(false);
+      setVersion("");
+      setOther("");
+    });
+  }
+
+  return (
+    <div className="flex max-w-[460px] flex-col gap-3 border border-[#CFCFCF] p-3">
+      <label className="flex flex-col gap-1 text-sm font-semibold">
+        Which version is this production?
+        <input value={version} onChange={(e) => setVersion(e.target.value)} placeholder="e.g. Munsil" maxLength={60} className={input} autoFocus />
+      </label>
+      {needsOther && (
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          And the {show.title} already on the site?
+          <input value={other} onChange={(e) => setOther(e.target.value)} placeholder="e.g. Hamill" maxLength={60} className={input} />
+        </label>
+      )}
+      {error && (
+        <span role="alert" className="text-sm font-semibold">
+          {error}
+        </span>
+      )}
+      <div className="flex gap-2">
+        <button type="button" disabled={pending} onClick={make} className={small}>
+          {pending ? "Adding…" : "Use this version"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            setError("");
+          }}
+          className={small}
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
 }
 
 // Search existing companies, venues or people and pick one

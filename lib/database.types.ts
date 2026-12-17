@@ -2603,6 +2603,10 @@ export type Database = {
         Args: { p_body: string; p_post_id: string }
         Returns: string
       }
+      add_show_version: {
+        Args: { p_other_version?: string; p_production_id: string; p_version: string }
+        Returns: string
+      }
       allow_distinct_person: { Args: { p_name: string }; Returns: undefined }
       answer_company_rep_invite: {
         Args: { p_accept: boolean; p_id: string }

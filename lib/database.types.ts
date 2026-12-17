@@ -2635,6 +2635,14 @@ export type Database = {
         }
         Returns: string
       }
+      new_show_version: {
+        Args: { p_production_id: string; p_version: string }
+        Returns: {
+          id: string
+          label: string
+          slug: string
+        }[]
+      }
       approve_submission_checked: {
         Args: {
           p_bundle?: Json

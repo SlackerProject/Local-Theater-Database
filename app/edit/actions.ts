@@ -45,3 +45,15 @@ export async function reportSamePage(table: MergeTable, id: string, other: strin
   for (const p of [pagePath, "/moderate"]) revalidatePath(p);
   return { ok: true };
 }
+
+// "+ A different version of …" on a production's Show field: makes that
+// version of the show (or finds it) so the production can move to it
+export async function newShowVersion(productionId: string, version: string): Promise<{ ok: true; id: string; label: string } | { ok: false; error: string }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("new_show_version", { p_production_id: productionId, p_version: version });
+  if (error) return { ok: false, error: error.message };
+  const row = data?.[0];
+  if (!row) return { ok: false, error: "That version couldn’t be added." };
+  revalidatePath("/shows");
+  return { ok: true, id: row.id, label: row.label };
+}

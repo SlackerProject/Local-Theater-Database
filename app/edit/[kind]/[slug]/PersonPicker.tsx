@@ -40,11 +40,13 @@ export function PersonPicker({
   value,
   onChange,
   pendingNew,
+  onTyped,
 }: {
   id: string;
   value: PersonValue | null;
   onChange: (v: PersonValue | null) => void;
   pendingNew: string[];
+  onTyped?: (typed: boolean) => void; // a name is in the box, picked or not
 }) {
   const [name, setName] = useState("");
   const [found, setFound] = useState<Match[]>([]);
@@ -100,6 +102,7 @@ export function PersonPicker({
         autoComplete="off"
         onChange={(e) => {
           setName(e.target.value);
+          onTyped?.(!!e.target.value.trim());
           onChange(null);
         }}
         placeholder="Start typing a name"

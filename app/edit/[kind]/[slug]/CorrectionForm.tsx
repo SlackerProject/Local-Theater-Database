@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { lookup, type LookupKind } from "@/app/add/TypeAhead";
 import { SHOW_TYPES, type Match } from "@/lib/submission";
 import { cleanVersion, matchWithVersion, splitVersion, titleWithVersion } from "@/lib/show-version";
@@ -20,6 +20,7 @@ import { TownPicker } from "@/components/TownPicker";
 import { maTown } from "@/lib/ma-towns";
 import { CastEditor, CrewEditor, type CreditEdits, type CreditLine, type CreditOps, type RoleLine } from "./CreditsEditor";
 import { CROSS, Icon, PENCIL, PLUS, UNDO, changedRow, input, small } from "./ui";
+import { OpenEditorsProvider, useOpenEditor, useOpenEditors } from "./OpenEditors";
 import { VenueSelect, type VenueOption } from "@/components/VenueSelect";
 
 export type { CreditLine, RoleLine };
@@ -138,6 +139,11 @@ export function CorrectionForm({
     }),
   };
   const changed = hasChanges(changes);
+  const { registry, unfinished, finishAll } = useOpenEditors();
+  const latest = useRef(changes);
+  useLayoutEffect(() => {
+    latest.current = changes;
+  });
 
   // The cast and crew lists edit these through ops
   const toggle = (set: React.Dispatch<React.SetStateAction<Set<string>>>, key: string) =>
@@ -209,12 +215,19 @@ export function CorrectionForm({
 
   function submit() {
     setError("");
-    if (!changed && !note.trim()) {
+    // Boxes still open count too, as if Done had been pressed
+    if (!finishAll()) {
+      setError("Finish or cancel the change you still have open.");
+      document.querySelector("[data-problem]")?.scrollIntoView({ block: "center" });
+      return;
+    }
+    const ready = latest.current;
+    if (!hasChanges(ready) && !note.trim()) {
       setError("Nothing has changed yet. Change something above, or write a note for the moderator.");
       return;
     }
     start(async () => {
-      const r = await submitCorrection(table, id, changes, note, pagePath);
+      const r = await submitCorrection(table, id, ready, note, pagePath);
       if (r.ok) {
         setResult(r.published ? "published" : "pending");
         window.scrollTo({ top: 0 });
@@ -239,132 +252,134 @@ export function CorrectionForm({
   }
 
   return (
-    <div className="flex flex-col gap-10">
-      {/* Details */}
-      {fields.length > 0 && (
-        <section aria-labelledby="details-h" className="flex flex-col gap-3">
-          <SectionHeading id="details-h">Details</SectionHeading>
-          <table className="w-full border-collapse border border-[#CFCFCF] text-[15px]">
-            <tbody>
-              {fields.map((f) => (
-                <FieldRow
-                  key={f.key}
-                  field={f}
-                  autoOpen={f.key === focusField}
-                  value={f.key in edits ? edits[f.key] : current[f.key]}
-                  display={f.key in editLabels ? editLabels[f.key] : labels[f.key]}
-                  original={current[f.key]}
-                  originalDisplay={labels[f.key]}
-                  changed={f.key in edits}
-                  locked={locked[f.key]}
-                  showVersions={f.input === "show" ? showVersions : undefined}
-                  onChange={(v, label) => {
-                    const same = (v ?? "") === (current[f.key] ?? "");
-                    setEdits((e) => {
-                      const next = { ...e };
-                      if (same) delete next[f.key];
-                      else next[f.key] = v;
-                      return next;
-                    });
-                    if (label !== undefined) setEditLabels((l) => ({ ...l, [f.key]: label }));
-                  }}
-                  onUndo={() =>
-                    setEdits((e) => {
-                      const next = { ...e };
-                      delete next[f.key];
+    <OpenEditorsProvider value={registry}>
+      <div className="flex flex-col gap-10">
+        {/* Details */}
+        {fields.length > 0 && (
+          <section aria-labelledby="details-h" className="flex flex-col gap-3">
+            <SectionHeading id="details-h">Details</SectionHeading>
+            <table className="w-full border-collapse border border-[#CFCFCF] text-[15px]">
+              <tbody>
+                {fields.map((f) => (
+                  <FieldRow
+                    key={f.key}
+                    field={f}
+                    autoOpen={f.key === focusField}
+                    value={f.key in edits ? edits[f.key] : current[f.key]}
+                    display={f.key in editLabels ? editLabels[f.key] : labels[f.key]}
+                    original={current[f.key]}
+                    originalDisplay={labels[f.key]}
+                    changed={f.key in edits}
+                    locked={locked[f.key]}
+                    showVersions={f.input === "show" ? showVersions : undefined}
+                    onChange={(v, label) => {
+                      const same = (v ?? "") === (current[f.key] ?? "");
+                      setEdits((e) => {
+                        const next = { ...e };
+                        if (same) delete next[f.key];
+                        else next[f.key] = v;
+                        return next;
+                      });
+                      if (label !== undefined) setEditLabels((l) => ({ ...l, [f.key]: label }));
+                    }}
+                    onUndo={() =>
+                      setEdits((e) => {
+                        const next = { ...e };
+                        delete next[f.key];
+                        return next;
+                      })
+                    }
+                  />
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {/* Cast: the show's roles and who plays them (a show's page lists just the roles) */}
+        {roles && (
+          <CastEditor
+            showTitle={showTitle ?? "this show"}
+            credits={credits ?? []}
+            roles={roles}
+            rolesOnly={!credits}
+            canConvert={isModerator && !!credits}
+            edits={creditEdits}
+            ops={ops}
+          />
+        )}
+
+        {credits && <CrewEditor credits={credits} edits={creditEdits} ops={ops} />}
+
+        {performances && (
+          <section aria-labelledby="performances-h" className="flex flex-col gap-3">
+            <SectionHeading id="performances-h">Performances</SectionHeading>
+            <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-[15px]">
+              <input type="checkbox" checked={multiVenue} onChange={(e) => setVenues(e.target.checked)} className="mt-0.5 h-5 w-5 flex-none accent-ink" />
+              <span>
+                Some performances are at a different venue <span className="text-muted">(for example, a touring show)</span>
+              </span>
+            </label>
+            <table className="w-full border-collapse border border-[#CFCFCF] text-[15px]">
+              <tbody>
+                <PerformancesRow
+                  lines={performances}
+                  removed={removedPerfs}
+                  changes={perfChanges}
+                  added={addedPerfs}
+                  venues={multiVenue ? venues : null}
+                  onToggleRemove={(pid) => toggle(setRemovedPerfs, pid)}
+                  onChange={(p, original) =>
+                    setPerfChanges((c) => {
+                      const next = { ...c };
+                      const same =
+                        p.date === original.date &&
+                        p.time === original.time &&
+                        p.label === original.label &&
+                        !!p.cancelled === original.cancelled &&
+                        (p.location_id ?? original.locationId) === original.locationId;
+                      if (same) delete next[p.id];
+                      else next[p.id] = p;
                       return next;
                     })
                   }
+                  onAdd={(p) => setAddedPerfs((list) => [...list, p])}
+                  onRemoveAdded={(i) => setAddedPerfs((list) => list.filter((_, j) => j !== i))}
                 />
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      {/* Cast: the show's roles and who plays them (a show's page lists just the roles) */}
-      {roles && (
-        <CastEditor
-          showTitle={showTitle ?? "this show"}
-          credits={credits ?? []}
-          roles={roles}
-          rolesOnly={!credits}
-          canConvert={isModerator && !!credits}
-          edits={creditEdits}
-          ops={ops}
-        />
-      )}
-
-      {credits && <CrewEditor credits={credits} edits={creditEdits} ops={ops} />}
-
-      {performances && (
-        <section aria-labelledby="performances-h" className="flex flex-col gap-3">
-          <SectionHeading id="performances-h">Performances</SectionHeading>
-          <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-[15px]">
-            <input type="checkbox" checked={multiVenue} onChange={(e) => setVenues(e.target.checked)} className="mt-0.5 h-5 w-5 flex-none accent-ink" />
-            <span>
-              Some performances are at a different venue <span className="text-muted">(for example, a touring show)</span>
-            </span>
-          </label>
-          <table className="w-full border-collapse border border-[#CFCFCF] text-[15px]">
-            <tbody>
-              <PerformancesRow
-                lines={performances}
-                removed={removedPerfs}
-                changes={perfChanges}
-                added={addedPerfs}
-                venues={multiVenue ? venues : null}
-                onToggleRemove={(pid) => toggle(setRemovedPerfs, pid)}
-                onChange={(p, original) =>
-                  setPerfChanges((c) => {
-                    const next = { ...c };
-                    const same =
-                      p.date === original.date &&
-                      p.time === original.time &&
-                      p.label === original.label &&
-                      !!p.cancelled === original.cancelled &&
-                      (p.location_id ?? original.locationId) === original.locationId;
-                    if (same) delete next[p.id];
-                    else next[p.id] = p;
-                    return next;
-                  })
-                }
-                onAdd={(p) => setAddedPerfs((list) => [...list, p])}
-                onRemoveAdded={(i) => setAddedPerfs((list) => list.filter((_, j) => j !== i))}
-              />
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      <section aria-labelledby="note-h" className="flex flex-col gap-3">
-        <SectionHeading id="note-h">Notes to Moderator</SectionHeading>
-        <label htmlFor="note" className="text-[15px] text-muted">
-          Where does this come from? A program, a website link, a cast list…
-        </label>
-        <textarea id="note" rows={4} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className="field w-full max-w-[620px] p-3" />
-      </section>
-
-      {/* Save stays in reach while scrolling */}
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t border-[#CFCFCF] bg-page px-4 py-3 shadow-[0_-6px_18px_rgba(0,0,0,0.06)] md:-mx-8 md:px-8">
-        {error && (
-          <p role="alert" className="callout m-0 font-semibold">
-            {error}
-          </p>
+              </tbody>
+            </table>
+          </section>
         )}
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" disabled={pending} onClick={submit} className="btn-primary min-h-11">
-            {pending ? "Sending…" : publishesNow ? "Save Changes" : "Submit Changes"}
-          </button>
-          <Link href={pagePath} className="font-semibold">
-            Cancel
-          </Link>
-          <span className="text-sm text-muted" aria-live="polite">
-            {changed ? "Changes are highlighted in yellow." : "No changes yet."}
-          </span>
+
+        <section aria-labelledby="note-h" className="flex flex-col gap-3">
+          <SectionHeading id="note-h">Notes to Moderator</SectionHeading>
+          <label htmlFor="note" className="text-[15px] text-muted">
+            Where does this come from? A program, a website link, a cast list…
+          </label>
+          <textarea id="note" rows={4} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className="field w-full max-w-[620px] p-3" />
+        </section>
+
+        {/* Save stays in reach while scrolling */}
+        <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t border-[#CFCFCF] bg-page px-4 py-3 shadow-[0_-6px_18px_rgba(0,0,0,0.06)] md:-mx-8 md:px-8">
+          {error && (
+            <p role="alert" className="callout m-0 font-semibold">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" disabled={pending} onClick={submit} className="btn-primary min-h-11">
+              {pending ? "Sending…" : publishesNow ? "Save Changes" : "Submit Changes"}
+            </button>
+            <Link href={pagePath} className="font-semibold">
+              Cancel
+            </Link>
+            <span className="text-sm text-muted" aria-live="polite">
+              {changed ? "Changes are highlighted in yellow." : unfinished ? "" : "No changes yet."}
+            </span>
+          </div>
         </div>
       </div>
-    </div>
+    </OpenEditorsProvider>
   );
 }
 
@@ -428,14 +443,16 @@ function FieldRow({
     el?.focus({ preventScroll: true });
   }, [autoOpen, inputId]);
 
-  function done() {
+  function done(): boolean {
     const { value: v, problem: found } = cleanFieldValue(field, draft);
     setProblem(found);
-    if (found) return;
-    if (field.required && v === null) return;
+    if (found) return false;
+    if (field.required && v === null) return false;
     onChange(v, field.input === "company" || field.input === "venue" || field.input === "show" ? draftLabel : undefined);
     setEditing(false);
+    return true;
   }
+  useOpenEditor(editing && draft !== (value === null ? "" : String(value)), done);
 
   return (
     <tr className={changed ? changedRow : ""}>
@@ -451,9 +468,9 @@ function FieldRow({
         ) : editing ? (
           <div className="flex flex-col gap-2">
             <FieldInputBox field={field} id={inputId} value={draft} label={draftLabel} onValue={setDraft} onLabel={setDraftLabel} showVersions={showVersions} />
-            {field.required && !draft.trim() && <span className="text-sm font-semibold">This can’t be left empty.</span>}
+            {field.required && !draft.trim() && <span data-problem className="text-sm font-semibold">This can’t be left empty.</span>}
             {problem && (
-              <span role="alert" className="text-sm font-semibold">
+              <span role="alert" data-problem className="text-sm font-semibold">
                 {problem}
               </span>
             )}
@@ -663,6 +680,10 @@ function NewVersion({ show, onMade }: { show: ShowVersions; onMade: (id: string,
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const needsOther = !cleanVersion(show.version);
+  useOpenEditor(open && !!(version.trim() || other.trim()), () => {
+    setError("Press “Use this version” first, or Cancel.");
+    return false;
+  });
 
   if (!open) {
     return (
@@ -702,7 +723,7 @@ function NewVersion({ show, onMade }: { show: ShowVersions; onMade: (id: string,
         </label>
       )}
       {error && (
-        <span role="alert" className="text-sm font-semibold">
+        <span role="alert" data-problem className="text-sm font-semibold">
           {error}
         </span>
       )}
@@ -745,6 +766,12 @@ function Picker({
 }) {
   const [q, setQ] = useState("");
   const [matches, setMatches] = useState<Match[]>([]);
+  const [problem, setProblem] = useState("");
+  // Typed but not picked: nothing would be kept
+  useOpenEditor(!!q.trim(), () => {
+    setProblem(`Pick the ${noun} from the list, or clear the box.`);
+    return false;
+  });
   useEffect(() => {
     let live = true;
     const t = setTimeout(() => lookup(kind, q).then((m) => live && setMatches(m)), 200);
@@ -766,7 +793,7 @@ function Picker({
           )}
         </span>
       )}
-      <input id={id} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder ?? `Search for a ${noun}`} className={input} />
+      <input id={id} value={q} onChange={(e) => { setQ(e.target.value); setProblem(""); }} placeholder={placeholder ?? `Search for a ${noun}`} className={input} />
       {matches.length > 0 && (
         <ul className="m-0 flex max-w-[460px] list-none flex-col border border-[#CFCFCF] p-0">
           {matches.map((m) => (
@@ -791,6 +818,11 @@ function Picker({
         </ul>
       )}
       {q.trim().length >= 2 && matches.length === 0 && <span className="text-sm text-muted">No {noun} matches “{q.trim()}”.</span>}
+      {problem && (
+        <span role="alert" data-problem className="text-sm font-semibold">
+          {problem}
+        </span>
+      )}
     </div>
   );
 }
@@ -931,7 +963,18 @@ function PerformanceEditor({
   allowCancelled?: boolean;
 }) {
   const [p, setP] = useState<PerformanceEdit>(initial);
+  const [first] = useState(initial);
   const [problem, setProblem] = useState("");
+  function done(): boolean {
+    if (!p.date) {
+      setProblem("Choose a date.");
+      return false;
+    }
+    onDone(p);
+    return true;
+  }
+  const typed = (["date", "time", "label"] as const).some((k) => p[k] !== first[k]);
+  useOpenEditor(typed || !!p.cancelled !== !!first.cancelled || (p.location_id ?? "") !== (first.location_id ?? ""), done);
   return (
     <div className="flex max-w-[620px] flex-col gap-3 border border-[#CFCFCF] bg-page p-3">
       <div className="flex flex-wrap gap-3">
@@ -967,9 +1010,9 @@ function PerformanceEditor({
           This performance was cancelled
         </label>
       )}
-      {problem && <span className="text-sm font-semibold">{problem}</span>}
+      {problem && <span data-problem className="text-sm font-semibold">{problem}</span>}
       <div className="flex gap-2">
-        <button type="button" onClick={() => (p.date ? onDone(p) : setProblem("Choose a date."))} className={small}>
+        <button type="button" onClick={done} className={small}>
           Done
         </button>
         <button type="button" onClick={onCancel} className={small}>

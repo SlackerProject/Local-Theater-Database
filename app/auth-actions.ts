@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { allowAuthAttempt } from "@/lib/rate-limit";
+import { safeNext } from "@/lib/safe-next";
 
 const TOO_MANY = "Too many attempts right now. Please wait a minute and try again.";
 
@@ -16,12 +17,6 @@ export type AuthFormState = {
 };
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,30}$/;
-
-// Only same-site paths, so a crafted link can't send people elsewhere after sign-in.
-function safeNext(value: FormDataEntryValue | null) {
-  const next = typeof value === "string" ? value : "";
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
-}
 
 export async function signUp(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const email = String(formData.get("email") ?? "").trim();

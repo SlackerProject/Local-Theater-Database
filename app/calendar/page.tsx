@@ -45,6 +45,9 @@ export default function CalendarPage({ searchParams }: PageProps<"/calendar">) {
   );
 }
 
+type Venue = { name: string; town: string | null };
+const venueText = (v: Venue | null) => (v ? [v.name, v.town].filter(Boolean).join(", ") : null);
+
 type ProdRow = {
   id: string;
   slug: string;
@@ -61,15 +64,15 @@ type ProdRow = {
   color_edge: string | null;
   show: { title: string } | null;
   organization: { name: string } | null;
-  location: { name: string; town: string | null } | null;
+  location: Venue | null;
   poster: { thumb_key: string | null } | null;
-  performances: { id: string; starts_at: string; is_cancelled: boolean }[];
+  performances: { id: string; starts_at: string; is_cancelled: boolean; location: Venue | null }[];
 };
 
 const PROD_SELECT = `id, slug, year, title_override, opening_date, closing_date, is_hidden,
   color_ground, color_ground_2, color_ink, color_soft, color_accent, color_edge,
   show:shows(title), organization:organizations(name), location:locations(name, town),
-  poster:media!productions_poster_fk(thumb_key), performances(id, starts_at, is_cancelled)`;
+  poster:media!productions_poster_fk(thumb_key), performances(id, starts_at, is_cancelled, location:locations(name, town))`;
 
 function toRun(p: ProdRow, followed: boolean, because: string | null): Run | null {
   if (!p.show || p.is_hidden) return null;
@@ -96,7 +99,7 @@ function toRun(p: ProdRow, followed: boolean, because: string | null): Run | nul
     followed,
     because,
     poster: mediaUrl(p.poster?.thumb_key),
-    venue: p.location ? [p.location.name, p.location.town].filter(Boolean).join(", ") : null,
+    venue: venueText(p.location),
     nights,
   };
 }
@@ -172,7 +175,7 @@ async function Calendar({ searchParams }: Pick<PageProps<"/calendar">, "searchPa
     savedRuns.push(run);
     // A night they were going to stays on the calendar after it becomes "seen"
     const pf = (w.status === "going" || w.status === "seen") && p.performances.find((x) => x.id === w.performance_id);
-    if (pf) going.push({ performanceId: pf.id, run, date: localDate(pf.starts_at), startsAt: pf.starts_at });
+    if (pf) going.push({ performanceId: pf.id, run, date: localDate(pf.starts_at), startsAt: pf.starts_at, venue: venueText(pf.location) ?? run.venue });
   }
   const savedIds = new Set(savedRuns.map((r) => r.id));
 
@@ -224,7 +227,7 @@ async function Calendar({ searchParams }: Pick<PageProps<"/calendar">, "searchPa
       startsAt: next.startsAt,
       title: next.run.title,
       company: next.run.company,
-      venue: next.run.venue,
+      venue: next.venue,
       url: `${origin}/production/${next.run.slug}`,
     }),
     ics: `/calendar/performance/${next.performanceId}`,
@@ -366,7 +369,7 @@ async function Calendar({ searchParams }: Pick<PageProps<"/calendar">, "searchPa
                     <span className="text-[15px]">
                       {localDay(next.startsAt)} · {localTime(next.startsAt)}
                     </span>
-                    {next.run.venue && <span className="text-sm text-muted">{next.run.venue}</span>}
+                    {next.venue && <span className="text-sm text-muted">{next.venue}</span>}
                   </span>
                 </Link>
                 <PhoneCalendarLinks google={nextLinks.google} ics={nextLinks.ics} />

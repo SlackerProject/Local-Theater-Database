@@ -45,6 +45,7 @@ export type Going = {
   run: Run;
   date: string;
   startsAt: string;
+  venue: string | null; // that performance's own venue, or the production's
 };
 
 // A session of auditions you asked to be reminded about
@@ -263,7 +264,7 @@ export function GoingCard({ g }: { g: Going }) {
         <span className="text-[15px]">
           {localDay(g.startsAt)} · {localTime(g.startsAt)}
         </span>
-        {g.run.venue && <span className="text-sm">{g.run.venue}</span>}
+        {g.venue && <span className="text-sm">{g.venue}</span>}
       </span>
     </Link>
   );

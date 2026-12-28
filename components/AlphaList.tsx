@@ -25,27 +25,33 @@ export function AlphaList({ items, empty }: { items: AlphaItem[]; empty: string 
         ))}
       </nav>
       {[...groups.entries()].map(([letter, group]) => (
-        <section key={letter} id={`letter-${letter}`} className="flex scroll-mt-4 flex-col">
-          <h2 className="heading border-b border-rule pb-2">{letter}</h2>
-          <ul className="m-0 grid list-none grid-cols-1 gap-x-10 p-0 md:grid-cols-2">
-            {group.map((item) => (
-              <li key={item.key} className="border-b border-rule">
-                <Link href={item.href} className="link-quiet flex min-h-11 items-center gap-3 py-2.5">
-                  {item.image}
-                  <span className="flex min-w-0 flex-col justify-center">
-                    <span className="font-bold">
-                      {item.label}
-                      {item.labelNote && <span className="font-normal"> ({item.labelNote})</span>}
-                    </span>
-                    {item.detail && <span className="text-sm text-muted">{item.detail}</span>}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <AlphaSection key={letter} letter={letter} group={group} />
       ))}
     </>
+  );
+}
+
+export function AlphaSection({ letter, group }: { letter: string; group: AlphaItem[] }) {
+  return (
+    <section id={`letter-${letter}`} className="flex scroll-mt-4 flex-col">
+      <h2 className="heading border-b border-rule pb-2">{letter}</h2>
+      <ul className="m-0 grid list-none grid-cols-1 gap-x-10 p-0 md:grid-cols-2">
+        {group.map((item) => (
+          <li key={item.key} className="border-b border-rule">
+            <Link href={item.href} className="link-quiet flex min-h-11 items-center gap-3 py-2.5">
+              {item.image}
+              <span className="flex min-w-0 flex-col justify-center">
+                <span className="font-bold">
+                  {item.label}
+                  {item.labelNote && <span className="font-normal"> ({item.labelNote})</span>}
+                </span>
+                {item.detail && <span className="text-sm text-muted">{item.detail}</span>}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

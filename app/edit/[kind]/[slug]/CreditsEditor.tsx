@@ -7,6 +7,7 @@ import { personNameKey } from "@/lib/submission";
 import { readUnderstudy, splitRoles } from "@/lib/credits";
 import type { CreditAdd } from "@/lib/corrections";
 import { PositionSelect } from "@/components/PositionSelect";
+import { useOpenEditor } from "./OpenEditors";
 import { PersonPicker, personProblem, type PersonValue } from "./PersonPicker";
 import { CROSS, Icon, PENCIL, PLUS, UNDO, changedRow, input, small } from "./ui";
 import { convertToYoungPerformer, youngPerformerPreview, type YoungPreview } from "@/app/moderate/actions";
@@ -165,7 +166,9 @@ function MoreRoles({ kind, onAdd, onCancel }: { kind: "cast" | "crew"; onAdd: (r
     const read = readUnderstudy(text);
     const roles = kind === "cast" ? splitRoles(read.text) : [tidy(text)].filter(Boolean);
     if (roles.length) onAdd(roles, kind === "cast" && (understudy || read.understudy));
+    return true;
   };
+  useOpenEditor(!!text.trim(), add);
   return (
     <span className="flex w-full flex-col gap-2">
       {kind === "crew" ? (
@@ -221,7 +224,18 @@ function ReplacePerson({
 }) {
   const [v, setV] = useState<PersonValue | null>(null);
   const [problem, setProblem] = useState("");
+  const [typed, setTyped] = useState(false);
   const young = !!v && "young" in v;
+  function done(): boolean {
+    const p = personProblem(v);
+    if (p || !v) {
+      setProblem(p ?? "");
+      return false;
+    }
+    onDone(v);
+    return true;
+  }
+  useOpenEditor(!!v || typed, done);
   return (
     <div className="flex flex-col gap-2">
       {young ? (
@@ -229,7 +243,7 @@ function ReplacePerson({
           <strong>Young performer</strong> <span className="text-muted">(under 18 · listed by role only, no name is recorded)</span>
         </p>
       ) : (
-        <PersonPicker id={id} value={v} onChange={setV} pendingNew={pendingNew} />
+        <PersonPicker id={id} value={v} onChange={setV} pendingNew={pendingNew} onTyped={setTyped} />
       )}
       {allowYoung && (
         <label className="flex cursor-pointer items-center gap-2 text-[15px]">
@@ -237,15 +251,11 @@ function ReplacePerson({
           Young performer (under 18): no name is recorded
         </label>
       )}
-      {problem && <span className="text-sm font-semibold">{problem}</span>}
+      {problem && <span data-problem className="text-sm font-semibold">{problem}</span>}
       <span className="flex gap-2">
         <button
           type="button"
-          onClick={() => {
-            const p = personProblem(v);
-            if (p) return setProblem(p);
-            onDone(v!);
-          }}
+          onClick={done}
           className={small}
         >
           Done
@@ -619,7 +629,9 @@ function RenameRole({ value, changed, onSave }: { value: string; changed: boolea
   const save = () => {
     if (tidy(draft)) onSave(tidy(draft));
     setEditing(false);
+    return true;
   };
+  useOpenEditor(editing && !!tidy(draft) && tidy(draft) !== value, save);
   if (editing) {
     return (
       <span className="flex flex-wrap items-center gap-2">
@@ -717,9 +729,11 @@ function AddLines({
   const [paste, setPaste] = useState("");
   const [pasteAdult, setPasteAdult] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState(false);
 
   const close = () => {
     setMode("none");
+    setTyped(false);
     setRoles("");
     setUnderstudy(false);
     setYoung(false);
@@ -734,23 +748,40 @@ function AddLines({
     return { list: kind === "cast" ? splitRoles(read.text) : [tidy(text)].filter(Boolean), understudy: kind === "cast" && read.understudy };
   };
 
-  function addPerson() {
+  function addPerson(): boolean {
     // A young performer has no name at all
     const who: PersonValue | null = young && kind === "cast" ? { young: true } : person;
     const p = personProblem(who);
-    if (p) return setProblem(p);
     const r = rolesFrom(roles);
-    if (!r.list.length) return setProblem(kind === "cast" ? "Enter at least one role." : "Choose the position.");
-    ops.addCredits(addsFor(kind, r.list, understudy || r.understudy, who!));
+    if (p || !who || !r.list.length) {
+      setProblem(p ?? (kind === "cast" ? "Enter at least one role." : "Choose the position."));
+      return false;
+    }
+    ops.addCredits(addsFor(kind, r.list, understudy || r.understudy, who));
     close();
+    return true;
   }
 
-  function addRole() {
+  function addRole(): boolean {
     const list = splitRoles(roles);
-    if (!list.length) return setProblem("Enter the role.");
+    if (!list.length) {
+      setProblem("Enter the role.");
+      return false;
+    }
     ops.addRoles(list);
     close();
+    return true;
   }
+
+  const started =
+    mode === "person" ? !!person || typed || young || understudy || !!roles.trim() : mode === "role" ? !!roles.trim() : mode === "paste" && !!paste.trim();
+  useOpenEditor(started, () => {
+    if (mode === "person") return addPerson();
+    if (mode === "role") return addRole();
+    // Checking the names takes a moment, and may need the 18+ tick
+    setProblem("Press “Add these” first, or Cancel.");
+    return false;
+  });
 
   // "Roles: Person" per line; for the cast, a line with no person adds the role(s)
   async function addPasted() {
@@ -816,7 +847,7 @@ function AddLines({
             <label htmlFor={`add-${kind}-person`} className="text-sm font-bold">
               Person
             </label>
-            <PersonPicker id={`add-${kind}-person`} value={person} onChange={setPerson} pendingNew={pendingNew} />
+            <PersonPicker id={`add-${kind}-person`} value={person} onChange={setPerson} pendingNew={pendingNew} onTyped={setTyped} />
           </div>
         )}
         <label className="flex flex-col gap-1 text-sm font-bold">
@@ -861,7 +892,7 @@ function AddLines({
             </label>
           </div>
         )}
-        {problem && <span className="text-sm font-semibold">{problem}</span>}
+        {problem && <span data-problem className="text-sm font-semibold">{problem}</span>}
         <span className="flex gap-2">
           <button type="button" onClick={addPerson} className={small}>
             Add
@@ -895,7 +926,7 @@ function AddLines({
             className={`${input} font-normal`}
           />
         </label>
-        {problem && <span className="text-sm font-semibold">{problem}</span>}
+        {problem && <span data-problem className="text-sm font-semibold">{problem}</span>}
         <span className="flex gap-2">
           <button type="button" onClick={addRole} className={small}>
             Add
@@ -936,7 +967,7 @@ function AddLines({
             Everyone new to the site in this list is 18 or older.
           </label>
         )}
-        {problem && <span className="text-sm font-semibold">{problem}</span>}
+        {problem && <span data-problem className="text-sm font-semibold">{problem}</span>}
         <span className="flex gap-2">
           <button type="button" disabled={busy} onClick={addPasted} className={small}>
             {busy ? "Checking names…" : "Add these"}

@@ -15,6 +15,7 @@ import { getCurrentUser, hasRole } from "@/lib/auth";
 import { fittingRoles, type MatchProfile } from "@/lib/matching";
 import type { StoredRole } from "@/lib/auditionRoles";
 import { PHOTO_LIMIT, mediaUrl } from "@/lib/media";
+import { runIsOver } from "@/lib/runDates";
 import { currentTime, googleCalendarUrl, localDate, localDay, localHHMM, localTime, TIME_ZONE } from "@/lib/calendar";
 import { Auditions, type AuditionRow } from "./Auditions";
 import { siteOrigin } from "@/lib/site";
@@ -276,12 +277,9 @@ async function Production({ params }: Pick<PageProps<"/production/[slug]">, "par
       ics: `/calendar/performance/${pf.id}`,
       };
     });
-  // The run has closed once its closing date (or, without one, its last
-  // performance) is behind us
+  // Whether the run is behind us
   const today = localDate(new Date(now));
-  const closed = p.closing_date
-    ? p.closing_date < today
-    : performances.length > 0 && performances.every((pf) => pf.past);
+  const closed = runIsOver(p, (p.performances ?? []).map((pf) => localDate(pf.starts_at)), today);
 
   // Pre-cast until any cast is credited; auditions show while pre-cast or
   // while sessions are still ahead
